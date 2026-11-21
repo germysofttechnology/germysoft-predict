@@ -118,10 +118,14 @@ export interface MatchInsight {
   marketProbabilities: OneXTwo | null;
   bookmakerMargin: number | null;
   bestValue: ValueOpportunity | null;
+  /** Raison de l'absence de probabilités, affichée à la place de la barre 1X2 */
+  statsNote?: string;
 }
 
 export interface Match {
   id: string;
+  /** Score (matchs en cours ou terminés), tel que fourni par la source */
+  score?: { home: number | null; away: number | null } | null;
   sport: SportId;
   competitionId: string;
   kickoff: string;
@@ -193,7 +197,7 @@ export interface DashboardData {
     analysesRunning: number;
   };
   insights: MatchInsight[];
-  byCompetition: { competition: Competition; predictions: number }[];
+  byCompetition: { competition: Competition; predictions: number; matches: number }[];
   performance: PerformancePoint[];
   oddsAlerts: OddsAlert[];
   recentAnalyses: AnalysisRun[];

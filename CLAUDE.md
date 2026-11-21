@@ -23,6 +23,8 @@ Pile : React 18 + TypeScript strict + Vite + Tailwind 3 (shadcn/ui) + TanStack Q
 8. Développer phase par phase (docs/ROADMAP.md) sans casser l'existant.
 9. Toute modification de schéma passe par une nouvelle migration dans `supabase/migrations/` (ne jamais réécrire une migration appliquée), avec RLS et tests dans `supabase/tests/`.
 10. Fonctions d'autorisation internes : schéma `private`. Seules les fonctions prévues pour le client restent dans `public`.
+11. Edge Functions : logique pure dans `lib/` (testée par Vitest), Deno uniquement dans `index.ts`. Vérifier avec `deno check` avant tout déploiement.
+12. Les cadences planifiées doivent respecter les quotas des offres des fournisseurs (voir migration tune_sync_cadence).
 
 ## Design
 - Sombre par défaut ; tokens dans `src/index.css` et `tailwind.config.ts`.

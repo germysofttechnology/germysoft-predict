@@ -303,6 +303,7 @@ export function generateDemoDay(day: Date, now: Date = new Date()): DemoDay {
   const byCompetition = DEMO_LEAGUES.map((l) => ({
     competition: l.competition,
     predictions: insights.filter((i) => i.competition.id === l.competition.id && i.stats).length * 3, // 1X2, O/U 2.5, BTTS
+    matches: insights.filter((i) => i.competition.id === l.competition.id).length,
   }))
     .filter((c) => c.predictions > 0)
     .sort((a, b) => b.predictions - a.predictions);

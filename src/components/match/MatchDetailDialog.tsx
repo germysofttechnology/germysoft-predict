@@ -55,15 +55,29 @@ export function MatchDetailDialog({ insight, onOpenChange }: { insight: MatchIns
                 {insight.match.home.name} <span className="font-normal text-muted-foreground">–</span> {insight.match.away.name}
               </DialogTitle>
               <DialogDescription className="sr-only">Détail des probabilités, cotes et qualité des données pour ce match.</DialogDescription>
+              {insight.match.score && insight.match.score.home != null && (
+                <p className="mt-2 text-3xl font-semibold tabular tracking-tight">
+                  {insight.match.score.home} <span className="text-muted-foreground">-</span> {insight.match.score.away}
+                </p>
+              )}
               {insight.stats ? (
                 <div className="mt-5">
                   <ProbabilityBar p={insight.stats.probabilities} size="lg" showLabels />
                   <ProbabilityLegend className="mt-3" />
                 </div>
               ) : (
-                <p className="mt-4 rounded-md border border-dashed px-3 py-2.5 text-sm text-muted-foreground">
-                  Données insuffisantes (qualité {insight.match.dataQuality.score}/100) : aucune probabilité n'est publiée pour ce match.
-                </p>
+                <>
+                  <p className="mt-4 rounded-md border border-dashed px-3 py-2.5 text-sm text-muted-foreground">
+                    {insight.statsNote ??
+                      `Données insuffisantes (qualité ${insight.match.dataQuality.score}/100) : aucune probabilité n'est publiée pour ce match.`}
+                  </p>
+                  {insight.marketProbabilities && (
+                    <div className="mt-4">
+                      <p className="mb-2 text-xs text-muted-foreground">Probabilités implicites du marché (marge du bookmaker retirée)</p>
+                      <ProbabilityBar p={insight.marketProbabilities} size="md" showLabels className="opacity-80" />
+                    </div>
+                  )}
+                </>
               )}
             </div>
 

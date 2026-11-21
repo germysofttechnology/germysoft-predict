@@ -121,15 +121,11 @@ export function MatchesTable({
                     </span>
                   </div>
                   <p className="mt-1 text-sm font-medium">
-                    {i.match.home.name} <span className="font-normal text-muted-foreground">–</span> {i.match.away.name}
+                    {i.match.home.name} <ScoreSep insight={i} /> {i.match.away.name}
                   </p>
-                  {i.stats ? (
-                    <div className="mt-2">
-                      <ProbabilityBar p={i.stats.probabilities} size="sm" showLabels />
-                    </div>
-                  ) : (
-                    <p className="mt-1 text-xs text-muted-foreground">Données insuffisantes</p>
-                  )}
+                  <div className="mt-2">
+                    <ProbCell insight={i} labels />
+                  </div>
                   <div className="mt-2 flex items-center justify-between text-[12px] tabular text-muted-foreground">
                     <span>
                       {i.odds
@@ -181,23 +177,12 @@ export function MatchesTable({
                     </td>
                     <td className="px-3 py-3">
                       <div className="font-medium">
-                        {i.match.home.name} <span className="font-normal text-muted-foreground">–</span> {i.match.away.name}
+                        {i.match.home.name} <ScoreSep insight={i} /> {i.match.away.name}
                       </div>
                       <div className="text-xs text-muted-foreground">{i.competition.name}</div>
                     </td>
                     <td className="px-3 py-3">
-                      {i.stats ? (
-                        <>
-                          <ProbabilityBar p={i.stats.probabilities} size="sm" />
-                          <div className="mt-1 flex justify-between text-[11px] tabular text-muted-foreground">
-                            <span>{formatPercent(i.stats.probabilities.home)}</span>
-                            <span>{formatPercent(i.stats.probabilities.draw)}</span>
-                            <span>{formatPercent(i.stats.probabilities.away)}</span>
-                          </div>
-                        </>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">Données insuffisantes</span>
-                      )}
+                      <ProbCell insight={i} />
                     </td>
                     {i.odds ? (
                       <>
@@ -238,6 +223,38 @@ export function MatchesTable({
           {limit} matchs affichés sur {rows.length}.
         </p>
       )}
+    </div>
+  );
+}
+
+function ScoreSep({ insight }: { insight: MatchInsight }) {
+  const sc = insight.match.score;
+  if (sc && sc.home != null && sc.away != null) {
+    return (
+      <span className="mx-1 rounded bg-muted px-1.5 py-0.5 text-[13px] font-semibold tabular">
+        {sc.home} - {sc.away}
+      </span>
+    );
+  }
+  return <span className="font-normal text-muted-foreground">–</span>;
+}
+
+/** Probabilités du modèle ; à défaut, probabilités implicites du marché clairement étiquetées. */
+function ProbCell({ insight: i, labels = false }: { insight: MatchInsight; labels?: boolean }) {
+  const p = i.stats?.probabilities ?? i.marketProbabilities;
+  if (!p) return <span className="text-xs text-muted-foreground">{i.statsNote ? "Probabilités à venir (phase 4)" : "Données insuffisantes"}</span>;
+  const isMarket = !i.stats;
+  return (
+    <div title={isMarket ? "Probabilités implicites du marché, marge du bookmaker retirée" : "Estimation du modèle statistique"}>
+      <ProbabilityBar p={p} size="sm" showLabels={labels} className={isMarket ? "opacity-70" : undefined} />
+      {!labels && (
+        <div className="mt-1 flex justify-between text-[11px] tabular text-muted-foreground">
+          <span>{formatPercent(p.home)}</span>
+          <span>{formatPercent(p.draw)}</span>
+          <span>{formatPercent(p.away)}</span>
+        </div>
+      )}
+      {isMarket && <p className="mt-0.5 text-[10px] text-muted-foreground">Marché sans marge</p>}
     </div>
   );
 }

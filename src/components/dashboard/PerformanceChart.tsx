@@ -4,6 +4,17 @@ import { Panel, PanelHeader } from "@/components/common/Panel";
 import { formatDecimal, formatPercent } from "@/lib/format";
 
 export function PerformanceChart({ data, isDemo }: { data: PerformancePoint[]; isDemo: boolean }) {
+  if (!data.length) {
+    return (
+      <Panel>
+        <PanelHeader title="Performance historique" description="Score de Brier hebdomadaire sur les prédictions vérifiées." />
+        <p className="border-t px-5 py-10 text-sm text-muted-foreground">
+          Aucune prédiction vérifiée pour l'instant. La performance sera mesurée sur les prédictions enregistrées avant chaque match, une fois le
+          moteur statistique déployé (phase 4) et les résultats réglés (phase 9).
+        </p>
+      </Panel>
+    );
+  }
   const n = data.reduce((s, d) => s + d.sampleSize, 0);
   const avg = (k: keyof PerformancePoint) => data.reduce((s, d) => s + (d[k] as number) * d.sampleSize, 0) / Math.max(1, n);
   const brierModel = avg("brierModel");

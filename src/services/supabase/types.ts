@@ -104,6 +104,79 @@ export type Database = {
           },
         ];
       };
+      external_refs: {
+        Row: { provider: string; entity_type: string; external_id: string; entity_id: string; meta: Json; created_at: string };
+        Insert: { provider: string; entity_type: string; external_id: string; entity_id: string; meta?: Json; created_at?: string };
+        Update: Partial<Database["public"]["Tables"]["external_refs"]["Insert"]>;
+        Relationships: [];
+      };
+      match_context: {
+        Row: { match_id: string; injuries: Json | null; lineups: Json | null; source: string; fetched_at: string };
+        Insert: { match_id: string; injuries?: Json | null; lineups?: Json | null; source: string; fetched_at?: string };
+        Update: Partial<Database["public"]["Tables"]["match_context"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "match_context_match_id_fkey";
+            columns: ["match_id"];
+            isOneToOne: true;
+            referencedRelation: "matches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      standings: {
+        Row: {
+          competition_id: string;
+          season: string;
+          team_id: string;
+          group_name: string;
+          position: number | null;
+          played: number | null;
+          won: number | null;
+          drawn: number | null;
+          lost: number | null;
+          goals_for: number | null;
+          goals_against: number | null;
+          points: number | null;
+          form: string | null;
+          source: string;
+          updated_at: string;
+        };
+        Insert: {
+          competition_id: string;
+          season: string;
+          team_id: string;
+          group_name?: string;
+          position?: number | null;
+          played?: number | null;
+          won?: number | null;
+          drawn?: number | null;
+          lost?: number | null;
+          goals_for?: number | null;
+          goals_against?: number | null;
+          points?: number | null;
+          form?: string | null;
+          source: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["standings"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "standings_competition_id_fkey";
+            columns: ["competition_id"];
+            isOneToOne: false;
+            referencedRelation: "competitions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "standings_team_id_fkey";
+            columns: ["team_id"];
+            isOneToOne: false;
+            referencedRelation: "teams";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       favorites: {
         Row: {
           created_at: string;
@@ -719,6 +792,9 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      admin_set_active_sports_provider: { Args: { _provider: string | null }; Returns: undefined };
+      admin_set_competition_ref: { Args: { _competition_id: string; _provider: string; _external_id: string }; Returns: undefined };
+      admin_set_provider_enabled: { Args: { _provider: string; _enabled: boolean }; Returns: undefined };
       admin_set_plan: {
         Args: { _period_end?: string; _plan: Database["public"]["Enums"]["plan_tier"]; _target: string };
         Returns: undefined;

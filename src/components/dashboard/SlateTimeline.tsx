@@ -129,14 +129,27 @@ export function SlateTimeline({ insights, onSelect }: { insights: MatchInsight[]
                   </div>
                   <div className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold">
                     <span className="truncate">{ins.match.home.shortName}</span>
-                    <span className="font-normal text-muted-foreground">–</span>
+                    <span className="font-normal text-muted-foreground">
+                      {ins.match.score && ins.match.score.home != null ? (
+                        <span className="tabular font-semibold text-foreground">
+                          {ins.match.score.home}-{ins.match.score.away}
+                        </span>
+                      ) : (
+                        "–"
+                      )}
+                    </span>
                     <span className="truncate">{ins.match.away.shortName}</span>
                   </div>
                   <div className="mt-2">
                     {ins.stats ? (
                       <ProbabilityBar p={ins.stats.probabilities} size="sm" />
+                    ) : ins.marketProbabilities ? (
+                      <div title="Probabilités implicites du marché, marge retirée">
+                        <ProbabilityBar p={ins.marketProbabilities} size="xs" className="opacity-70" />
+                        <p className="mt-1 text-[10px] text-muted-foreground">Marché sans marge</p>
+                      </div>
                     ) : (
-                      <p className="text-[10px] text-muted-foreground">Données insuffisantes</p>
+                      <p className="text-[10px] text-muted-foreground">{ins.statsNote ? "Probabilités à venir" : "Données insuffisantes"}</p>
                     )}
                   </div>
                 </button>

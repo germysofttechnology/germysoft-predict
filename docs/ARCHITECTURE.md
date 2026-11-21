@@ -60,6 +60,16 @@ Fonctions appelables par le client (RPC) : `get_my_account`, `consume_quota`, `a
 
 Écritures sur le référentiel, les cotes, les analyses et les prédictions : réservées aux Edge Functions (`service_role`).
 
+## Synchronisation des données (Phase 3)
+
+```
+pg_cron ──(x-cron-secret)──► sports-sync ──► fournisseur (clé : Supabase Secrets)
+admin   ──(JWT + rôle admin)─┘     │
+                                   ├─► ingest_fixtures / ingest_standings / ingest_odds (SQL, service_role)
+                                   ├─► refresh_data_quality (calcul à partir des données présentes)
+                                   └─► provider_status (connecté seulement après appel réel) + sync_runs
+```
+
 ## Sécurité
 
 - Seules l'URL Supabase et la clé *publishable* sont exposées au navigateur (par conception : la sécurité repose sur RLS).

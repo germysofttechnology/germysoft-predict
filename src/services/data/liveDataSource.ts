@@ -1,14 +1,14 @@
 import { supabase } from "@/services/supabase/client";
-import type { AppNotification, ModelSource, ProviderStatus } from "@/types/domain";
+import type { AppNotification, MatchInsight, ModelSource, ProviderStatus } from "@/types/domain";
 import type { DataSource, SetupRequired } from "./DataSource";
 import { AI_PROVIDERS_NOT_CONFIGURED, enforceHonestStatus } from "./providerStatus";
+import { buildDashboard, buildInsights, type MatchRow, type OddsRow } from "./liveBuilders";
 
 /**
  * Source de données réelle (Supabase).
- * Phase 2 : comptes, statuts des fournisseurs et notifications sont lus en base.
- * Les matchs arriveront avec les fournisseurs sportifs (Phase 3) et les
- * probabilités avec le moteur statistique (Phase 4) : d'ici là, la source
- * renvoie un « SetupRequired » explicite au lieu de simuler des données.
+ * Matchs, cotes et qualité des données proviennent des synchronisations
+ * (Edge Function sports-sync). Les probabilités arriveront avec le moteur
+ * statistique (phase 4) : en attendant, aucune n'est affichée.
  */
 const NOT_CONFIGURED: SetupRequired = {
   setupRequired: true,
@@ -21,33 +21,71 @@ const SPORTS_DATA_SETUP: SetupRequired = {
   reason: "Aucun fournisseur de données sportives n'est encore connecté : aucun match n'est affiché plutôt que des matchs inventés.",
   steps: [
     "Choisir un fournisseur (API-Football, Sportmonks ou football-data.org) et souscrire une clé d'API.",
-    "Ajouter la clé dans Supabase Secrets (jamais dans le frontend).",
-    "Déployer la synchronisation automatique (Phase 3), puis lancer la première synchronisation.",
+    "Ajouter la clé dans Supabase › Edge Functions › Secrets (jamais dans le frontend).",
+    "Administration › Données sportives : activer le fournisseur, tester la connexion, associer les compétitions, puis synchroniser.",
   ],
 };
 
-const ENGINE_SETUP: SetupRequired = {
-  setupRequired: true,
-  reason: "Les matchs sont synchronisés, mais le moteur statistique serveur n'est pas encore déployé : aucune probabilité n'est publiée.",
-  steps: ["Déployer le moteur statistique GermySoft (Phase 4).", "Lancer le premier calcul des probabilités."],
-};
+export const STATS_PENDING_NOTE = "Probabilités publiées après le déploiement du moteur statistique (phase 4).";
 
 const MODEL_IDS: ModelSource[] = ["openai", "anthropic", "deepseek", "germysoft-stats"];
 
-async function sportsDataStatus(): Promise<SetupRequired> {
-  if (!supabase) return NOT_CONFIGURED;
-  const { data, error } = await supabase.from("provider_status").select("state").eq("kind", "sports_data").eq("state", "connected");
+const MATCH_COLUMNS = `id, sport_id, kickoff_at, status, home_score, away_score, data_quality, last_synced_at,
+  competition:competitions(id, code, name, country, sport_id),
+  home:teams!matches_home_team_id_fkey(id, name, short_name),
+  away:teams!matches_away_team_id_fkey(id, name, short_name)`;
+
+async function fetchDay(day: Date): Promise<MatchInsight[]> {
+  if (!supabase) return [];
+  const start = new Date(day);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start.getTime() + 86_400_000);
+  const { data, error } = await supabase
+    .from("matches")
+    .select(MATCH_COLUMNS)
+    .gte("kickoff_at", start.toISOString())
+    .lt("kickoff_at", end.toISOString())
+    .order("kickoff_at")
+    .limit(500);
+  if (error) throw new Error(`Lecture des matchs impossible : ${error.message}`);
+  const rows = (data ?? []) as unknown as MatchRow[];
+  let odds: OddsRow[] = [];
+  if (rows.length) {
+    const { data: o, error: e2 } = await supabase
+      .from("odds_snapshots")
+      .select("match_id, selection, bookmaker, odds, observed_at, is_opening")
+      .eq("market", "FT_1X2")
+      .in(
+        "match_id",
+        rows.map((r) => r.id),
+      )
+      .limit(10_000);
+    if (e2) throw new Error(`Lecture des cotes impossible : ${e2.message}`);
+    odds = (o ?? []) as OddsRow[];
+  }
+  return buildInsights(rows, odds, STATS_PENDING_NOTE);
+}
+
+async function hasConnectedSportsProvider(): Promise<boolean> {
+  if (!supabase) return false;
+  const { data, error } = await supabase.from("provider_status").select("id").eq("kind", "sports_data").eq("state", "connected").limit(1);
   if (error) throw new Error(`Lecture des fournisseurs impossible : ${error.message}`);
-  return data.length ? ENGINE_SETUP : SPORTS_DATA_SETUP;
+  return data.length > 0;
 }
 
 export const liveDataSource: DataSource = {
   kind: "live",
-  async getDashboard() {
-    return sportsDataStatus();
+  async getDashboard(day) {
+    if (!supabase) return NOT_CONFIGURED;
+    const insights = await fetchDay(day);
+    if (!insights.length && !(await hasConnectedSportsProvider())) return SPORTS_DATA_SETUP;
+    return buildDashboard(insights);
   },
-  async getMatchesOfDay() {
-    return sportsDataStatus();
+  async getMatchesOfDay(day) {
+    if (!supabase) return NOT_CONFIGURED;
+    const insights = await fetchDay(day);
+    if (!insights.length && !(await hasConnectedSportsProvider())) return SPORTS_DATA_SETUP;
+    return insights;
   },
   async getProviderStatuses() {
     if (!supabase) return enforceHonestStatus(AI_PROVIDERS_NOT_CONFIGURED);

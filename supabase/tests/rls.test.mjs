@@ -31,6 +31,7 @@ await db.exec(`
 `);
 
 for (const f of fs.readdirSync(MIG).sort()) {
+  if (fs.readFileSync(`${MIG}/${f}`, "utf8").includes("@requires-supabase-extensions")) { console.log("migration ignorée (extensions Supabase) :", f); continue; }
   try { await db.exec(fs.readFileSync(`${MIG}/${f}`, "utf8")); console.log("migration OK :", f); }
   catch (e) { console.log("MIGRATION ÉCHOUÉE :", f, "\n", e.message); process.exit(1); }
 }
@@ -162,6 +163,81 @@ await as(B, async () => ok("B ne voit pas les notifications de A", (await q("sel
 await as(A, async () => {
   ok("A marque sa notification comme lue", (await q("update public.notifications set read_at=now() returning id")).rows.length === 1);
   await expectError("A ne peut pas réécrire le titre", () => q("update public.notifications set title='x'"), "permission denied");
+});
+
+console.log("\nPhase 3 : import des données sportives");
+const fx = (id, home, away, kickoff, status = "scheduled", hs = null, as_ = null) => ({
+  external_id: String(id), competition_code: "eng-premier-league", season: "2026", round: "J12", kickoff_at: kickoff, status,
+  home: { external_id: String(home), name: `Équipe ${home}`, short_name: `E${home}` }, away: { external_id: String(away), name: `Équipe ${away}`, short_name: `E${away}` },
+  home_score: hs, away_score: as_, venue: "Stade test",
+});
+const day = (d, h = 15) => new Date(Date.UTC(2026, 9, d, h)).toISOString();
+// Historique : 6 matchs terminés pour les équipes 1 et 2, dont 1 confrontation directe
+const history = [fx(9001, 1, 3, day(1), "finished", 2, 0), fx(9002, 4, 1, day(4), "finished", 1, 1), fx(9003, 1, 5, day(8), "finished", 3, 1),
+  fx(9004, 6, 1, day(11), "finished", 0, 2), fx(9005, 1, 2, day(15), "finished", 1, 0), fx(9006, 2, 3, day(1), "finished", 2, 2),
+  fx(9007, 4, 2, day(4), "finished", 0, 1), fx(9008, 2, 5, day(8), "finished", 1, 1), fx(9009, 6, 2, day(11), "finished", 1, 3),
+  fx(9010, 2, 4, day(18), "finished", 2, 0), fx(9011, 1, 4, day(20), "finished", 2, 1), fx(9012, 3, 2, day(22), "finished", 0, 1)];
+const r1 = (await q("select public.ingest_fixtures('api-football', $1::jsonb) r", [JSON.stringify(history)])).rows[0].r;
+ok("12 matchs historiques importés", r1.inserted === 12 && r1.skipped.length === 0, JSON.stringify(r1));
+ok("6 équipes créées sans doublon", (await q("select count(*)::int n from public.teams where provider_refs ? 'api-football'")).rows[0].n === 6);
+const future = new Date(Date.now() + 86400000).toISOString();
+const r2 = (await q("select public.ingest_fixtures('api-football', $1::jsonb) r", [JSON.stringify([fx(9100, 1, 2, future), fx(9101, 7, 7, future), { ...fx(9102, 1, 3, future), competition_code: "inconnue" }])])).rows[0].r;
+ok("match à venir importé, cas invalides ignorés avec motif", r2.inserted === 1 && r2.skipped.length === 2, JSON.stringify(r2));
+const m = (await q("select id, data_quality from public.matches where provider_refs->>'api-football' = '9100'")).rows[0];
+ok("qualité : forme, confrontations, domicile/extérieur détectées", ["forme", "confrontations", "domicile_exterieur"].every((k) => m.data_quality.available.includes(k)), JSON.stringify(m.data_quality));
+ok("qualité : cotes et compositions absentes", m.data_quality.missing.includes("cotes") && m.data_quality.missing.includes("compositions"));
+ok("qualité : score cohérent (15+10+12 = 37)", m.data_quality.score === 37, String(m.data_quality.score));
+const r3 = (await q("select public.ingest_fixtures('api-football', $1::jsonb) r", [JSON.stringify([fx(9100, 1, 2, future, "live", 1, 0)])])).rows[0].r;
+ok("réimport : mise à jour sans doublon", r3.updated === 1 && r3.inserted === 0);
+ok("score et statut mis à jour", (await q("select status, home_score from public.matches where id=$1", [m.id])).rows[0].home_score === 1);
+
+const standingsRows = [1, 2, 3, 4].map((t, i) => ({ team: { external_id: String(t), name: `Équipe ${t}` }, position: i + 1, played: 12, won: 8 - i, drawn: 2, lost: 2 + i, goals_for: 20, goals_against: 10, points: 26 - 3 * i, form: "WWDLW" }));
+ok("classement importé", (await q("select public.ingest_standings('api-football','eng-premier-league','2026',$1::jsonb) n", [JSON.stringify(standingsRows)])).rows[0].n === 4);
+await q("select public.ingest_fixtures('api-football', $1::jsonb)", [JSON.stringify([fx(9100, 1, 2, future)])]);
+ok("qualité : classement détecté", (await q("select data_quality from public.matches where id=$1", [m.id])).rows[0].data_quality.available.includes("classement"));
+
+const odds = [{ match_id: m.id, market: "FT_1X2", selection: "home", bookmaker: "bk1", odds: 2.1, observed_at: new Date().toISOString() },
+  { match_id: m.id, market: "FT_1X2", selection: "home", bookmaker: "bk1", odds: 2.0, observed_at: new Date().toISOString() },
+  { match_id: m.id, market: "MARCHE_INCONNU", selection: "x", bookmaker: "bk1", odds: 3, observed_at: new Date().toISOString() }];
+ok("cotes importées (marché inconnu ignoré)", (await q("select public.ingest_odds('the-odds-api',$1::jsonb) n", [JSON.stringify(odds)])).rows[0].n === 2);
+const op = (await q("select odds, is_opening from public.odds_snapshots where match_id=$1 order by id", [m.id])).rows;
+ok("seule la première cote est marquée « ouverture »", op[0].is_opening === true && op[1].is_opening === false);
+ok("qualité : cotes détectées", (await q("select data_quality from public.matches where id=$1", [m.id])).rows[0].data_quality.available.includes("cotes"));
+
+await as(A, async () => {
+  await expectError("utilisateur : ingest_fixtures interdit", () => q("select public.ingest_fixtures('api-football','[]')"), "permission denied");
+  await expectError("utilisateur : refresh_data_quality interdit", () => q("select public.refresh_data_quality('{}')"), "permission denied");
+  await expectError("non-admin : activer un fournisseur interdit", () => q("select public.admin_set_active_sports_provider('api-football')"), "administrateurs");
+  ok("utilisateur lit les classements", (await q("select count(*)::int n from public.standings")).rows[0].n === 4);
+  ok("utilisateur ne lit pas les correspondances", (await q("select count(*)::int n from public.external_refs")).rows[0].n === 0);
+});
+await as(null, async () => ok("visiteur lit les classements", (await q("select count(*)::int n from public.standings")).rows[0].n === 4));
+await q("insert into public.user_roles (user_id, role) values ($1, 'admin')", [A]);
+await as(A, async () => {
+  await q("select public.admin_set_active_sports_provider('api-football')");
+  await q("select public.admin_set_active_sports_provider('football-data')");
+  const en = (await q("select id from public.provider_status where kind='sports_data' and enabled")).rows.map((r) => r.id);
+  ok("un seul fournisseur sportif actif", en.length === 1 && en[0] === "football-data", JSON.stringify(en));
+  const c = (await q("select id from public.competitions where code='civ-ligue-1'")).rows[0].id;
+  await q("select public.admin_set_competition_ref($1,'api-football','386')", [c]);
+  ok("correspondance de compétition enregistrée", (await q("select provider_refs from public.competitions where id=$1", [c])).rows[0].provider_refs["api-football"] === "386");
+  await q("select public.admin_set_competition_ref($1,'api-football','')", [c]);
+  ok("correspondance supprimée si vide", !("api-football" in (await q("select provider_refs from public.competitions where id=$1", [c])).rows[0].provider_refs));
+  ok("admin lit les correspondances", (await q("select count(*)::int n from public.external_refs")).rows[0].n > 0);
+  ok("actions journalisées", (await q("select count(*)::int n from public.audit_logs where action like 'provider%' or action like 'competition%'")).rows[0].n >= 4);
+});
+await expectError("deux fournisseurs sportifs actifs refusés (index)", () => q("update public.provider_status set enabled=true where kind='sports_data'"), "provider_one_enabled_sports_data");
+await q("delete from public.user_roles where user_id=$1", [A]);
+
+console.log("\nSecret des tâches planifiées");
+const secret = (await q("select value from private.app_secrets where name='cron_secret'")).rows[0].value;
+ok("secret généré (64 caractères hexadécimaux)", /^[0-9a-f]{64}$/.test(secret));
+ok("bon secret accepté", (await q("select public.verify_cron_secret($1) v", [secret])).rows[0].v === true);
+ok("mauvais secret refusé", (await q("select public.verify_cron_secret($1) v", ["x".repeat(64)])).rows[0].v === false);
+ok("secret vide refusé", (await q("select public.verify_cron_secret('') v")).rows[0].v === false);
+await as(A, async () => {
+  await expectError("utilisateur : verify_cron_secret interdit", () => q("select public.verify_cron_secret('x')"), "permission denied");
+  await expectError("utilisateur : lecture des secrets interdite", () => q("select * from private.app_secrets"), "permission denied");
 });
 
 console.log(`\n${pass} réussis, ${fail} échoués`);

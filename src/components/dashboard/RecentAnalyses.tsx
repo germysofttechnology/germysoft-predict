@@ -23,7 +23,8 @@ export function RecentAnalyses({ runs, onSelect }: { runs: AnalysisRun[]; onSele
   return (
     <Panel>
       <PanelHeader title="Dernières analyses" description="Exécutions du moteur statistique et des agents" />
-      <ul className="grid gap-px border-t bg-border sm:grid-cols-2 xl:grid-cols-3">
+      {!runs.length && <p className="border-t px-5 py-8 text-sm text-muted-foreground">Aucune analyse exécutée pour l'instant.</p>}
+      <ul className={cn("grid gap-px border-t bg-border sm:grid-cols-2 xl:grid-cols-3", !runs.length && "hidden")}>
         {runs.slice(0, 6).map((r) => {
           const s = STATUS[r.status];
           return (

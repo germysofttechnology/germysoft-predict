@@ -20,8 +20,16 @@
 - Frontend : inscription (18+, conditions), connexion, mot de passe oublié, profil, paramètres, favoris, offres et consommation, notifications, administration (utilisateurs, offres, rôles, santé des services, audit).
 - Tests : 62 tests SQL/RLS + 22 vérifications navigateur.
 
-## Phases 3 → 11
-3. Fournisseurs sportifs (adaptateurs API-Football, Sportmonks, football-data.org, The Odds API), synchronisation, cache, horodatage.
+## ✅ Phase 3 — Données sportives
+- Edge Function `sports-sync` (Deno) : tâches `health`, `map-competitions`, `fixtures`, `results`, `standings`, `odds`.
+- Adaptateurs testés : API-Football v3, football-data.org v4, Sportmonks v3 (sans classements), The Odds API v4.
+- Import atomique en SQL (`ingest_fixtures`, `ingest_standings`, `ingest_odds`), correspondances fournisseur ↔ entité (`external_refs`), un seul fournisseur sportif actif.
+- Qualité des données calculée en base à partir des données réellement présentes (classement, forme, confrontations, domicile/extérieur, cotes, stats, absences, compositions).
+- Statut « connecté » uniquement après un appel réel ; clés lues dans les secrets Supabase.
+- Planification pg_cron (secret généré en base) : calendrier quotidien, classements quotidiens, résultats horaires, cotes quotidiennes. Sans effet tant qu'aucun fournisseur n'est activé.
+- Interface : matchs réels, scores, probabilités implicites du marché (étiquetées), page Tous les matchs + classement, administration Données sportives (test, activation, synchronisation, correspondances, historique).
+
+## Phases 4 → 11
 4. Moteur statistique serveur : Poisson, Dixon-Coles, Elo, régression logistique, gradient boosting, Monte-Carlo (10k/50k/100k), calibration, bayésien.
 5. GermySoft AI Orchestrator : trois agents, sortie JSON validée par schéma strict, tolérance aux pannes.
 6. Consensus : moyenne pondérée par performance hors échantillon, médiane, écart, désaccord expliqué.

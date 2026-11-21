@@ -16,9 +16,9 @@ export function useDashboard() {
   });
 }
 
-export function useMatchesOfDay() {
+export function useMatchesOfDay(date?: Date) {
   const source = useDataSource();
-  const day = today();
+  const day = date ? new Date(new Date(date).setHours(0, 0, 0, 0)) : today();
   return useQuery({
     queryKey: ["matches-of-day", source.kind, day.toISOString()],
     queryFn: () => source.getMatchesOfDay(day),

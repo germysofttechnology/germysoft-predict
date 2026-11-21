@@ -1,11 +1,11 @@
 /** Dernière phase livrée */
-export const CURRENT_PHASE = 2;
+export const CURRENT_PHASE = 3;
 
 export const ROADMAP = [
   { phase: 1, title: "Identité, navigation et Dashboard", status: "done" },
   { phase: 2, title: "Supabase : authentification, rôles, base de données", status: "done" },
-  { phase: 3, title: "Fournisseurs de données sportives", status: "next" },
-  { phase: 4, title: "Moteur statistique et probabilités", status: "planned" },
+  { phase: 3, title: "Fournisseurs de données sportives", status: "done" },
+  { phase: 4, title: "Moteur statistique et probabilités", status: "next" },
   { phase: 5, title: "Intégration OpenAI, Claude et DeepSeek", status: "planned" },
   { phase: 6, title: "Consensus IA", status: "planned" },
   { phase: 7, title: "Générateur de combinaisons et simulateur", status: "planned" },
