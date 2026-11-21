@@ -8,6 +8,8 @@
  *   results           Scores et statuts de la veille et du jour
  *   standings         Classements des compétitions associées
  *   odds              Cotes (The Odds API) rapprochées des matchs à venir
+ *   history           Saisons complètes (apprentissage du moteur) : « competition » + « seasons » (1 à 3),
+ *                     ou, sans compétition, les « limit » compétitions dont l'historique est le plus ancien
  *
  * Autorisation : administrateur connecté (JWT) ou tâche planifiée (en-tête x-cron-secret).
  * Les clés des fournisseurs sont lues dans les secrets Supabase, jamais ailleurs.
@@ -23,8 +25,8 @@ import { pickExactCandidate, SEARCH_HINTS } from "./lib/hints.ts";
 import { findMatch } from "./lib/matching.ts";
 import { ProviderError, type CompetitionRef, type HealthResult, type SportsAdapter } from "./lib/types.ts";
 
-type Job = "health" | "map-competitions" | "fixtures" | "results" | "standings" | "odds";
-const JOBS: Job[] = ["health", "map-competitions", "fixtures", "results", "standings", "odds"];
+type Job = "health" | "map-competitions" | "fixtures" | "results" | "standings" | "odds" | "history";
+const JOBS: Job[] = ["health", "map-competitions", "fixtures", "results", "standings", "odds", "history"];
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -53,7 +55,10 @@ function timingSafeEqual(a: string, b: string) {
   return r === 0;
 }
 
-async function authorize(req: Request, db: SupabaseClient): Promise<{ ok: true; actor: string | null } | { ok: false; status: number; error: string }> {
+async function authorize(
+  req: Request,
+  db: SupabaseClient,
+): Promise<{ ok: true; actor: string | null } | { ok: false; status: number; error: string }> {
   // Tâches planifiées : secret généré en base (verify_cron_secret) ou secret d'environnement facultatif
   const header = req.headers.get("x-cron-secret");
   if (header) {
@@ -81,7 +86,13 @@ async function setStatus(db: SupabaseClient, id: string, patch: Record<string, u
 async function recordOutcome(db: SupabaseClient, id: string, started: number, result: { ok: true; detail: string } | { ok: false; error: unknown }) {
   const now = new Date().toISOString();
   if (result.ok) {
-    await setStatus(db, id, { state: "connected", last_checked_at: now, last_latency_ms: Date.now() - started, last_error: null, message: result.detail });
+    await setStatus(db, id, {
+      state: "connected",
+      last_checked_at: now,
+      last_latency_ms: Date.now() - started,
+      last_error: null,
+      message: result.detail,
+    });
   } else {
     const e = result.error;
     const kind = e instanceof ProviderError ? e.kind : "unavailable";
@@ -100,7 +111,11 @@ async function startRun(db: SupabaseClient, provider: string, job: string) {
 }
 
 async function finishRun(db: SupabaseClient, id: number | undefined, status: "success" | "partial" | "failed", items: number, error?: string) {
-  if (id) await db.from("sync_runs").update({ status, items_processed: items, error: error ?? null, finished_at: new Date().toISOString() }).eq("id", id);
+  if (id)
+    await db
+      .from("sync_runs")
+      .update({ status, items_processed: items, error: error ?? null, finished_at: new Date().toISOString() })
+      .eq("id", id);
 }
 
 async function audit(db: SupabaseClient, actor: string | null, action: string, details: Record<string, unknown>) {
@@ -180,12 +195,17 @@ async function jobMapCompetitions(db: SupabaseClient, provider: string, key: str
       if (exact) [externalId, label] = [exact.externalId, exact.name];
     }
     if (externalId) {
-      await db.from("competitions").update({ provider_refs: { ...(c.provider_refs ?? {}), [provider]: externalId } }).eq("id", c.id);
+      await db
+        .from("competitions")
+        .update({ provider_refs: { ...(c.provider_refs ?? {}), [provider]: externalId } })
+        .eq("id", c.id);
       mapped.push({ code: c.code, externalId, name: label });
     } else {
       unmapped.push({
         code: c.code,
-        reason: candidates.length ? "Plusieurs résultats ou aucun résultat exact : choisissez manuellement." : "Introuvable chez ce fournisseur avec cette clé.",
+        reason: candidates.length
+          ? "Plusieurs résultats ou aucun résultat exact : choisissez manuellement."
+          : "Introuvable chez ce fournisseur avec cette clé.",
         candidates: candidates.slice(0, 8),
       });
     }
@@ -201,6 +221,64 @@ async function jobFixtures(db: SupabaseClient, provider: string, key: string, fr
   const { data, error } = await db.rpc("ingest_fixtures", { _provider: provider, _fixtures: fixtures });
   if (error) throw new Error(`Import impossible : ${error.message}`);
   return { from, to, fetched: fixtures.length, ...(data as Record<string, unknown>), match_ids: undefined };
+}
+
+async function jobHistory(db: SupabaseClient, provider: string, key: string, options: { competition?: string; seasons?: number; limit?: number }) {
+  const comps = await mappedCompetitions(db, provider);
+  if (!comps.length) return { skipped: true, reason: "Aucune compétition associée à ce fournisseur : lancez d'abord « map-competitions »." };
+  const { data: synced } = await db
+    .from("competitions")
+    .select("code, history_synced_at")
+    .in(
+      "code",
+      comps.map((c) => c.code),
+    );
+  const lastSync = new Map((synced ?? []).map((r) => [r.code as string, r.history_synced_at as string | null]));
+
+  let targets: CompetitionRef[];
+  if (options.competition) {
+    targets = comps.filter((c) => c.code === options.competition);
+    if (!targets.length) return { skipped: true, reason: `Compétition « ${options.competition} » non associée à ce fournisseur.` };
+  } else {
+    const limit = Math.min(5, Math.max(1, Number(options.limit ?? 2)));
+    targets = [...comps].sort((a, b) => (lastSync.get(a.code) ?? "").localeCompare(lastSync.get(b.code) ?? "")).slice(0, limit);
+  }
+
+  let inserted = 0;
+  let updated = 0;
+  const report: Record<string, unknown> = {};
+  for (const c of targets) {
+    // Premier import : saison en cours et précédente ; ensuite, la saison en cours suffit
+    const seasons = Math.min(3, Math.max(1, Number(options.seasons ?? (lastSync.get(c.code) ? 1 : 2))));
+    try {
+      const res = await SPORTS[provider].history(key, c, seasons);
+      let ins = 0;
+      let upd = 0;
+      for (let i = 0; i < res.fixtures.length; i += 250) {
+        const { data, error } = await db.rpc("ingest_fixtures", { _provider: provider, _fixtures: res.fixtures.slice(i, i + 250) });
+        if (error) throw new Error(`Import impossible : ${error.message}`);
+        ins += Number((data as Record<string, unknown>)?.inserted ?? 0);
+        upd += Number((data as Record<string, unknown>)?.updated ?? 0);
+      }
+      inserted += ins;
+      updated += upd;
+      await db.from("competitions").update({ history_synced_at: new Date().toISOString() }).eq("code", c.code);
+      report[c.code] = {
+        seasons: res.seasons,
+        fetched: res.fixtures.length,
+        finished: res.fixtures.filter((f) => f.status === "finished").length,
+        inserted: ins,
+        updated: upd,
+      };
+    } catch (e) {
+      if (e instanceof ProviderError && e.kind === "rate_limit") {
+        report[c.code] = { error: e.message };
+        break;
+      }
+      report[c.code] = { error: e instanceof Error ? e.message : String(e) };
+    }
+  }
+  return { inserted, updated, report };
 }
 
 async function jobStandings(db: SupabaseClient, provider: string, key: string) {
@@ -244,7 +322,12 @@ async function jobOdds(db: SupabaseClient, key: string) {
       .lte("kickoff_at", new Date(Date.now() + 10 * 86_400_000).toISOString());
     if (error) throw new Error(error.message);
     // deno-lint-ignore no-explicit-any
-    const candidates = (matches ?? []).map((m: any) => ({ id: m.id, kickoff_at: m.kickoff_at, home_name: m.home?.name ?? "", away_name: m.away?.name ?? "" }));
+    const candidates = (matches ?? []).map((m: any) => ({
+      id: m.id,
+      kickoff_at: m.kickoff_at,
+      home_name: m.home?.name ?? "",
+      away_name: m.away?.name ?? "",
+    }));
     const rows: Record<string, unknown>[] = [];
     const unmatched: string[] = [];
     for (const ev of events) {
@@ -317,9 +400,15 @@ Deno.serve(async (req) => {
       result = await jobFixtures(db, provider, secret.value, shiftDays(-1), shiftDays(days));
     } else if (job === "results") result = await jobFixtures(db, provider, secret.value, shiftDays(-1), today());
     else if (job === "standings") result = await jobStandings(db, provider, secret.value);
+    else if (job === "history")
+      result = await jobHistory(db, provider, secret.value, { competition: body?.competition, seasons: body?.seasons, limit: body?.limit });
     else result = await jobOdds(db, secret.value);
 
-    const items = Number(result.inserted ?? 0) + Number(result.updated ?? 0) + Number(result.total ?? 0) + (Array.isArray(result.mapped) ? result.mapped.length : 0);
+    const items =
+      Number(result.inserted ?? 0) +
+      Number(result.updated ?? 0) +
+      Number(result.total ?? 0) +
+      (Array.isArray(result.mapped) ? result.mapped.length : 0);
     await finishRun(db, runId, result.skipped ? "partial" : "success", items);
     // Le statut « connecté » n'est mis à jour que si un appel réel au fournisseur a eu lieu
     if (!result.skipped) await recordOutcome(db, provider, started, { ok: true, detail: `Dernière synchronisation « ${job} » réussie.` });

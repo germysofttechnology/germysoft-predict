@@ -79,9 +79,11 @@ export type Database = {
           provider_refs: Json;
           sport_id: string;
           updated_at: string;
+          history_synced_at: string | null;
         };
         Insert: {
           active?: boolean;
+          history_synced_at?: string | null;
           code: string;
           country?: string | null;
           created_at?: string;
@@ -103,6 +105,90 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      engine_models: {
+        Row: {
+          id: string;
+          label: string;
+          family: string;
+          description: string;
+          kind: "built-in" | "trained";
+          version: string;
+          toggleable: boolean;
+          enabled: boolean;
+          parameters: Json;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          label: string;
+          family: string;
+          description: string;
+          version: string;
+          kind?: "built-in" | "trained";
+          toggleable?: boolean;
+          enabled?: boolean;
+          parameters?: Json;
+          sort_order?: number;
+        };
+        Update: Partial<Database["public"]["Tables"]["engine_models"]["Insert"]>;
+        Relationships: [];
+      };
+      engine_runs: {
+        Row: {
+          id: string;
+          competition_id: string;
+          engine_version: string;
+          status: "success" | "partial" | "failed" | "skipped";
+          trigger: "cron" | "manual";
+          requested_by: string | null;
+          settings: Json;
+          quality: Json;
+          validation: Json;
+          parameters: Json | null;
+          timings: Json;
+          fixtures_total: number;
+          fixtures_published: number;
+          predictions_inserted: number;
+          error: string | null;
+          created_at: string;
+        };
+        Insert: { competition_id: string; engine_version: string; status: "success" | "partial" | "failed" | "skipped" };
+        Update: Partial<Database["public"]["Tables"]["engine_runs"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "engine_runs_competition_id_fkey";
+            columns: ["competition_id"];
+            isOneToOne: false;
+            referencedRelation: "competitions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      engine_outputs: {
+        Row: {
+          id: string;
+          match_id: string;
+          engine_run_id: string;
+          analysis_run_id: string | null;
+          engine_version: string;
+          status: "published" | "insufficient_data" | "not_validated";
+          probabilities: Json | null;
+          uncertainty_level: "faible" | "modérée" | "élevée" | null;
+          payload: Json;
+          created_at: string;
+        };
+        Insert: {
+          match_id: string;
+          engine_run_id: string;
+          engine_version: string;
+          status: "published" | "insufficient_data" | "not_validated";
+          payload?: Json;
+        };
+        Update: Partial<Database["public"]["Tables"]["engine_outputs"]["Insert"]>;
+        Relationships: [];
       };
       external_refs: {
         Row: { provider: string; entity_type: string; external_id: string; entity_id: string; meta: Json; created_at: string };
@@ -789,12 +875,17 @@ export type Database = {
       };
     };
     Views: {
-      [_ in never]: never;
+      latest_engine_outputs: {
+        Row: Database["public"]["Tables"]["engine_outputs"]["Row"];
+        Relationships: [];
+      };
     };
     Functions: {
       admin_set_active_sports_provider: { Args: { _provider: string | null }; Returns: undefined };
       admin_set_competition_ref: { Args: { _competition_id: string; _provider: string; _external_id: string }; Returns: undefined };
       admin_set_provider_enabled: { Args: { _provider: string; _enabled: boolean }; Returns: undefined };
+      admin_set_engine_settings: { Args: { _settings: Json }; Returns: Json };
+      admin_set_engine_model: { Args: { _id: string; _enabled: boolean }; Returns: undefined };
       admin_set_plan: {
         Args: { _period_end?: string; _plan: Database["public"]["Enums"]["plan_tier"]; _target: string };
         Returns: undefined;

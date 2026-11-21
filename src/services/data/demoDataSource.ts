@@ -28,11 +28,11 @@ export const demoDataSource: DataSource = {
       {
         id: "germysoft-stats",
         name: "Moteur statistique GermySoft",
-        role: "Poisson · calcul local",
+        role: "Poisson bayésien, Dixon-Coles, Elo, régression logistique, Monte-Carlo",
         state: "demo",
-        model: "poisson-v0.1",
+        model: "gs-engine-4.0.0",
         lastCheckedAt: new Date().toISOString(),
-        message: "Calcul exécuté dans le navigateur sur des données fictives.",
+        message: "Moteur exécuté dans le navigateur sur un historique fictif, validé hors échantillon.",
       },
     ]);
   },

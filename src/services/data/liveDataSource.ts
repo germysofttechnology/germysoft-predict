@@ -3,12 +3,14 @@ import type { AppNotification, MatchInsight, ModelSource, ProviderStatus } from 
 import type { DataSource, SetupRequired } from "./DataSource";
 import { AI_PROVIDERS_NOT_CONFIGURED, enforceHonestStatus } from "./providerStatus";
 import { buildDashboard, buildInsights, type MatchRow, type OddsRow } from "./liveBuilders";
+import { type EngineOutputRow, parseEngineOutput, withEngine } from "./engineView";
 
 /**
  * Source de données réelle (Supabase).
  * Matchs, cotes et qualité des données proviennent des synchronisations
- * (Edge Function sports-sync). Les probabilités arriveront avec le moteur
- * statistique (phase 4) : en attendant, aucune n'est affichée.
+ * (Edge Function sports-sync). Les probabilités sont celles du moteur
+ * statistique (Edge Function stats-engine), enregistrées avant le coup
+ * d'envoi : sans sortie publiée, aucune probabilité n'est affichée.
  */
 const NOT_CONFIGURED: SetupRequired = {
   setupRequired: true,
@@ -26,7 +28,7 @@ const SPORTS_DATA_SETUP: SetupRequired = {
   ],
 };
 
-export const STATS_PENDING_NOTE = "Probabilités publiées après le déploiement du moteur statistique (phase 4).";
+export const STATS_PENDING_NOTE = "Pas encore analysé par le moteur statistique (exécutions à 04:15, 10:15 et 16:15 UTC).";
 
 const MODEL_IDS: ModelSource[] = ["openai", "anthropic", "deepseek", "germysoft-stats"];
 
@@ -63,7 +65,22 @@ async function fetchDay(day: Date): Promise<MatchInsight[]> {
     if (e2) throw new Error(`Lecture des cotes impossible : ${e2.message}`);
     odds = (o ?? []) as OddsRow[];
   }
-  return buildInsights(rows, odds, STATS_PENDING_NOTE);
+  const engine = new Map<string, EngineOutputRow>();
+  if (rows.length) {
+    const { data: eo, error: e3 } = await supabase
+      .from("latest_engine_outputs")
+      .select("match_id, status, engine_version, created_at, payload")
+      .in(
+        "match_id",
+        rows.map((r) => r.id),
+      );
+    if (e3) throw new Error(`Lecture des sorties du moteur impossible : ${e3.message}`);
+    (eo ?? []).forEach((r) => engine.set(r.match_id, r as EngineOutputRow));
+  }
+  return buildInsights(rows, odds, STATS_PENDING_NOTE).map((i) => {
+    const row = engine.get(i.match.id);
+    return withEngine(i, row ? parseEngineOutput(row) : null, STATS_PENDING_NOTE);
+  });
 }
 
 async function hasConnectedSportsProvider(): Promise<boolean> {

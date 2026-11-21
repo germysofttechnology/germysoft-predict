@@ -4,17 +4,40 @@
  * encore pris en charge par cet adaptateur (structure par saison spécifique).
  */
 import { qs, toInt } from "./http.ts";
-import { ProviderError, type HttpClient, type MatchStatus, type NormalizedFixture, type SportsAdapter } from "./types.ts";
+import {
+  type CompetitionRef,
+  type HistoryResult,
+  ProviderError,
+  type HttpClient,
+  type MatchStatus,
+  type NormalizedFixture,
+  type SportsAdapter,
+} from "./types.ts";
 
 const BASE = "https://api.sportmonks.com/v3/football";
 
 const STATUS: Record<string, MatchStatus> = {
-  NS: "scheduled", TBA: "scheduled",
-  INPLAY_1ST_HALF: "live", HT: "live", INPLAY_2ND_HALF: "live", BREAK: "live", INPLAY_ET: "live",
-  EXTRA_TIME_BREAK: "live", INPLAY_PENALTIES: "live", PEN_BREAK: "live",
-  FT: "finished", AET: "finished", FT_PEN: "finished", AWARDED: "finished", WO: "finished",
-  POSTPONED: "postponed", DELAYED: "postponed", CANCELLED: "cancelled",
-  ABANDONED: "abandoned", INTERRUPTED: "abandoned", SUSPENDED: "abandoned",
+  NS: "scheduled",
+  TBA: "scheduled",
+  INPLAY_1ST_HALF: "live",
+  HT: "live",
+  INPLAY_2ND_HALF: "live",
+  BREAK: "live",
+  INPLAY_ET: "live",
+  EXTRA_TIME_BREAK: "live",
+  INPLAY_PENALTIES: "live",
+  PEN_BREAK: "live",
+  FT: "finished",
+  AET: "finished",
+  FT_PEN: "finished",
+  AWARDED: "finished",
+  WO: "finished",
+  POSTPONED: "postponed",
+  DELAYED: "postponed",
+  CANCELLED: "cancelled",
+  ABANDONED: "abandoned",
+  INTERRUPTED: "abandoned",
+  SUSPENDED: "abandoned",
 };
 
 // deno-lint-ignore no-explicit-any
@@ -29,9 +52,7 @@ export function mapSportmonksFixture(f: Any, competitionCode: string): Normalize
   const home = f?.participants?.find((p: Any) => p?.meta?.location === "home");
   const away = f?.participants?.find((p: Any) => p?.meta?.location === "away");
   if (!f?.id || !home?.id || !away?.id || (!f?.starting_at_timestamp && !f?.starting_at)) return null;
-  const kickoff = f.starting_at_timestamp
-    ? new Date(f.starting_at_timestamp * 1000)
-    : new Date(`${String(f.starting_at).replace(" ", "T")}Z`);
+  const kickoff = f.starting_at_timestamp ? new Date(f.starting_at_timestamp * 1000) : new Date(`${String(f.starting_at).replace(" ", "T")}Z`);
   const state = f?.state?.developer_name ?? f?.state?.state;
   return {
     external_id: String(f.id),
@@ -60,7 +81,7 @@ export function sportmonksAdapter(http: HttpClient): SportsAdapter {
     return res;
   };
 
-  return {
+  const adapter: SportsAdapter = {
     id: "sportmonks",
     secretName: "SPORTMONKS_TOKEN",
 
@@ -98,6 +119,22 @@ export function sportmonksAdapter(http: HttpClient): SportsAdapter {
       return out;
     },
 
+    async history(key, competition: CompetitionRef, seasons: number) {
+      // Fenêtres de 90 jours sur la période demandée (environ 365 jours par saison)
+      const out: HistoryResult = { fixtures: [], seasons: [] };
+      const end = new Date();
+      const start = new Date(end.getTime() - seasons * 365 * 86_400_000);
+      let count = 0;
+      for (let from = start; from < end; from = new Date(from.getTime() + 90 * 86_400_000)) {
+        const to = new Date(Math.min(end.getTime(), from.getTime() + 89 * 86_400_000));
+        const chunk = await adapter.fixtures(key, [competition], from.toISOString().slice(0, 10), to.toISOString().slice(0, 10));
+        out.fixtures.push(...chunk);
+        count += chunk.length;
+      }
+      out.seasons.push({ season: `${start.toISOString().slice(0, 10)} → ${end.toISOString().slice(0, 10)}`, count });
+      return out;
+    },
+
     async standings() {
       return null;
     },
@@ -108,4 +145,5 @@ export function sportmonksAdapter(http: HttpClient): SportsAdapter {
       return ((res.body as Any)?.data ?? []).map((l: Any) => ({ externalId: String(l.id), name: l.name, country: l.country?.name ?? null }));
     },
   };
+  return adapter;
 }

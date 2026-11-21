@@ -2,15 +2,16 @@
  * Générateur de journée de DÉMONSTRATION.
  *
  * Les données sont fictives mais cohérentes : les probabilités ne sont pas
- * tirées au hasard, elles sont CALCULÉES par le modèle de Poisson à partir
- * des forces (fictives) des équipes, puis comparées à des cotes simulées
- * avec une marge bookmaker réaliste. Les valeurs « IA » de démonstration
- * sont des perturbations de l'estimation statistique : aucun fournisseur
- * d'IA n'est appelé en mode démo.
+ * tirées au hasard, elles sont CALCULÉES par le vrai moteur statistique
+ * (Poisson bayésien, Dixon-Coles, Elo, validation, calibration, Monte-Carlo)
+ * sur un historique fictif, puis comparées à des cotes simulées avec une
+ * marge bookmaker réaliste. Les valeurs « IA » de démonstration sont des
+ * perturbations de l'estimation statistique : aucun fournisseur d'IA n'est
+ * appelé en mode démo.
  */
 import { footballMarkets } from "@/lib/stats/poisson";
 import { formatOdds } from "@/lib/format";
-import { bookmakerMargin, expectedValue, oddsWithMargin, removeMarginProportional } from "@/lib/stats/odds";
+import { bookmakerMargin, oddsWithMargin, removeMarginProportional } from "@/lib/stats/odds";
 import { argmax, brierScore, mean } from "@/lib/stats/metrics";
 import { disagreementLevel, median, spread, weightedMean } from "@/lib/stats/consensus";
 import { between, hashSeed, mulberry32, normal, samplePoisson, type Rng } from "@/lib/stats/rng";
@@ -28,10 +29,11 @@ import {
   type OneXTwo,
   type PerformancePoint,
   type Selection1X2,
-  type ValueOpportunity,
   SELECTION_LABELS,
 } from "@/types/domain";
 import { DEMO_LEAGUES, type DemoLeague, type DemoTeam } from "./catalog";
+import { runDemoEngine } from "./engineDemo";
+import { bestValueFromEngine, engineNote, statsFromEngine } from "@/services/data/engineView";
 
 const SELECTIONS: Selection1X2[] = ["home", "draw", "away"];
 const DEMO_BOOKMAKERS = ["Bookmaker A (démo)", "Bookmaker B (démo)", "Bookmaker C (démo)"];
@@ -130,19 +132,13 @@ export function generateDemoDay(day: Date, now: Date = new Date()): DemoDay {
   for (const league of DEMO_LEAGUES) {
     const count = Math.min(league.slots.length, 2 + Math.floor(rng() * 3));
     const pairs = pairTeams(rng, league.teams, count);
-    pairs.forEach(([home, away], idx) => {
+
+    // 1. Contexte de chaque rencontre : horaire, qualité des données, cotes simulées
+    const prepared = pairs.map(([home, away], idx) => {
       const kickoff = atTime(day, league.slots[idx % league.slots.length]);
       const lam = lambdas(league, home, away);
       const trueMarkets = footballMarkets(lam.home, lam.away);
-
-      // Estimation du modèle : forces estimées avec une erreur réaliste
-      const est = {
-        home: lam.home * Math.exp(normal(rng, 0, 0.09)),
-        away: lam.away * Math.exp(normal(rng, 0, 0.09)),
-      };
-      const model = footballMarkets(est.home, est.away);
       const dq = dataQualityFor(rng, league, iso(lastSync));
-      const enoughData = dq.score >= 45;
 
       // Marché : probabilités « vraies » + bruit, puis marge bookmaker
       const marketTrue = perturb(rng, trueMarkets, 0.022);
@@ -163,13 +159,36 @@ export function generateDemoDay(day: Date, now: Date = new Date()): DemoDay {
         const openVec = oddsVec.map((o, i) => Math.max(1.01, Math.round(o * (1 + (i === target ? drift : -drift / 3)) * 100) / 100));
         openingOdds = { ...odds, home: openVec[0], draw: openVec[1], away: openVec[2], observedAt: iso(minutesBefore(kickoff, 60 * 30)) };
       }
+      const id = `demo-${dayKey}-${league.competition.id}-${home.id}-${away.id}`;
+      return { id, home, away, kickoff, dq, odds, openingOdds };
+    });
 
-      const statsProbs: OneXTwo = { home: model.home, draw: model.draw, away: model.away };
+    // 2. Moteur statistique réel, exécuté sur l'historique fictif de la ligue
+    const analyses = runDemoEngine(
+      league,
+      prepared.map((p) => ({
+        id: p.id,
+        kickoff: p.kickoff,
+        homeId: p.home.id,
+        awayId: p.away.id,
+        homeName: p.home.name,
+        awayName: p.away.name,
+        dataQuality: p.dq.score,
+        odds: p.odds,
+      })),
+      day,
+    );
+
+    // 3. Estimations « IA » de démonstration et consensus
+    prepared.forEach(({ id, home, away, kickoff, dq, odds, openingOdds }) => {
+      const analysis = analyses.get(id) ?? null;
+      const stats = statsFromEngine(analysis);
+      const statsProbs = stats?.probabilities ?? null;
       const createdAt = iso(minutesBefore(now, 30 + Math.floor(rng() * 300)));
 
-      // Estimations « IA » de démonstration (fictives — aucune API appelée)
+      // Perturbations de l'estimation statistique (fictives — aucune API appelée)
       const disagreementBoost = rng() < 0.25 ? 0.06 : 0.03;
-      const aiEstimates: ModelEstimate1X2[] = enoughData
+      const aiEstimates: ModelEstimate1X2[] = statsProbs
         ? (["openai", "anthropic", "deepseek"] as ModelSource[]).map((source) => ({
             source,
             probabilities: perturb(rng, statsProbs, disagreementBoost),
@@ -178,7 +197,7 @@ export function generateDemoDay(day: Date, now: Date = new Date()): DemoDay {
           }))
         : [];
 
-      const allEstimates = enoughData ? [{ source: "germysoft-stats" as ModelSource, probabilities: statsProbs }, ...aiEstimates] : [];
+      const allEstimates = statsProbs ? [{ source: "germysoft-stats" as ModelSource, probabilities: statsProbs }, ...aiEstimates] : [];
 
       let consensus: MatchInsight["consensus"] = null;
       if (allEstimates.length) {
@@ -198,25 +217,7 @@ export function generateDemoDay(day: Date, now: Date = new Date()): DemoDay {
         };
       }
 
-      let marketProbabilities: OneXTwo | null = null;
-      let bestValue: ValueOpportunity | null = null;
-      if (odds) {
-        const v = [odds.home, odds.draw, odds.away];
-        marketProbabilities = fromVec(removeMarginProportional(v));
-        if (enoughData) {
-          const evs = SELECTIONS.map((s, i) => expectedValue(statsProbs[s], v[i]));
-          const i = argmax(evs);
-          if (evs[i] >= 0.03) {
-            bestValue = {
-              selection: SELECTIONS[i],
-              odds: v[i],
-              marketProbability: toVec(marketProbabilities)[i],
-              modelProbability: toVec(statsProbs)[i],
-              expectedValue: evs[i],
-            };
-          }
-        }
-      }
+      const marketProbabilities: OneXTwo | null = odds ? fromVec(removeMarginProportional([odds.home, odds.draw, odds.away])) : null;
 
       // Statut selon l'heure courante
       const elapsedMin = (now.getTime() - kickoff.getTime()) / 60_000;
@@ -224,7 +225,7 @@ export function generateDemoDay(day: Date, now: Date = new Date()): DemoDay {
 
       insights.push({
         match: {
-          id: `demo-${dayKey}-${league.competition.id}-${home.id}-${away.id}`,
+          id,
           sport: "football",
           competitionId: league.competition.id,
           kickoff: iso(kickoff),
@@ -234,22 +235,16 @@ export function generateDemoDay(day: Date, now: Date = new Date()): DemoDay {
           dataQuality: dq,
         },
         competition: league.competition,
-        stats: enoughData
-          ? {
-              probabilities: statsProbs,
-              over25: model.over["2.5"],
-              bttsYes: model.bttsYes,
-              expectedGoals: { home: est.home, away: est.away },
-              topScore: model.topScore,
-            }
-          : null,
+        stats,
+        statsNote: stats ? undefined : engineNote(analysis, "Données insuffisantes pour le moteur statistique."),
+        engine: analysis,
         aiEstimates,
         consensus,
         odds,
         openingOdds,
         marketProbabilities,
         bookmakerMargin: odds ? bookmakerMargin([odds.home, odds.draw, odds.away]) : null,
-        bestValue,
+        bestValue: bestValueFromEngine(analysis),
       });
     });
   }

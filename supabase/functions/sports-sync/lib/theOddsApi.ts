@@ -27,7 +27,14 @@ export function mapOddsEvent(e: Any): OddsEvent | null {
         } else if (m.key === "totals" && TOTAL_LINES.has(Number(o.point))) {
           const selection = /^over$/i.test(o.name) ? "over" : /^under$/i.test(o.name) ? "under" : null;
           if (selection)
-            quotes.push({ market: `OU_${Number(o.point).toFixed(1)}`, selection, line: Number(o.point), bookmaker: b.title ?? b.key, odds: price, observed_at: observed });
+            quotes.push({
+              market: `OU_${Number(o.point).toFixed(1)}`,
+              selection,
+              line: Number(o.point),
+              bookmaker: b.title ?? b.key,
+              odds: price,
+              observed_at: observed,
+            });
         } else if (m.key === "btts") {
           const selection = /^yes$/i.test(o.name) ? "yes" : /^no$/i.test(o.name) ? "no" : null;
           if (selection) quotes.push({ market: "BTTS", selection, line: null, bookmaker: b.title ?? b.key, odds: price, observed_at: observed });
@@ -35,7 +42,13 @@ export function mapOddsEvent(e: Any): OddsEvent | null {
       }
     }
   }
-  return { external_id: String(e.id), commence_time: new Date(e.commence_time).toISOString(), home_team: e.home_team, away_team: e.away_team, quotes };
+  return {
+    external_id: String(e.id),
+    commence_time: new Date(e.commence_time).toISOString(),
+    home_team: e.home_team,
+    away_team: e.away_team,
+    quotes,
+  };
 }
 
 export function theOddsApiAdapter(http: HttpClient) {

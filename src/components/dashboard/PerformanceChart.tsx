@@ -9,8 +9,8 @@ export function PerformanceChart({ data, isDemo }: { data: PerformancePoint[]; i
       <Panel>
         <PanelHeader title="Performance historique" description="Score de Brier hebdomadaire sur les prédictions vérifiées." />
         <p className="border-t px-5 py-10 text-sm text-muted-foreground">
-          Aucune prédiction vérifiée pour l'instant. La performance sera mesurée sur les prédictions enregistrées avant chaque match, une fois le
-          moteur statistique déployé (phase 4) et les résultats réglés (phase 9).
+          Aucune prédiction vérifiée pour l'instant. La performance sera mesurée sur les prédictions du moteur enregistrées avant chaque match, une
+          fois leurs résultats réglés (phase 9). Les scores de validation du moteur figurent déjà dans l'analyse approfondie.
         </p>
       </Panel>
     );

@@ -13,7 +13,7 @@
 │  Edge Functions (secrets côté serveur uniquement) :                         │
 │   • sports-sync       ← API-Football / Sportmonks / football-data.org       │
 │   • odds-sync         ← The Odds API                                        │
-│   • stats-engine      Poisson, Dixon-Coles, Elo, Monte-Carlo, calibration   │
+│   • stats-engine      moteur statistique (déployé, voir ci-dessous)         │
 │   • ai-orchestrator   OpenAI Responses · Anthropic Messages · DeepSeek      │
 │   • ai-health         tests de connexion réels → statut des fournisseurs    │
 │   • settle-predictions  règlement après résultats officiels                 │
@@ -27,13 +27,14 @@
 | ------- | ---- |
 | `config/` | Variables publiques (`env.ts`), navigation (18 menus), feuille de route, marque |
 | `types/domain.ts` | Modèle de domaine multi-sports (matchs, qualité des données, estimations, consensus, cotes, statuts) |
-| `lib/stats/` | Noyau mathématique pur et testé : Poisson, cotes (marge, sans marge, EV), Brier/log loss, consensus, RNG déterministe |
+| `lib/stats/` | Outils mathématiques de l'interface : cotes (marge, sans marge, EV), Brier/log loss, consensus, RNG déterministe |
+| `@engine` → `supabase/functions/_shared/engine/` | Moteur statistique pur, partagé entre l'Edge Function et le navigateur (démo) |
 | `services/data/` | Contrat `DataSource` + implémentations démo et live ; garde-fou `enforceHonestStatus` |
 | `services/demo/` | Catalogue d'équipes **fictives** et générateur de journée cohérent |
 | `services/supabase/` | Client public (null si non configuré) |
 | `providers/` | Thème, authentification (Supabase ou démo), source de données |
 | `components/` | `ui/` (primitives), `brand/` (logo, barre 1X2), `layout/`, `dashboard/`, `match/`, `common/` |
-| `pages/` | Connexion, Dashboard, Matchs du jour, fiches modules, 404 |
+| `pages/` | Connexion, Dashboard, Matchs du jour, Tous les matchs, Analyse approfondie, compte, administration, fiches modules, 404 |
 
 ## Principes
 
@@ -45,7 +46,7 @@
 
 ## Données de démonstration
 
-Les probabilités de démo ne sont pas tirées au hasard : elles sont **calculées** par le modèle de Poisson à partir des forces des équipes fictives. Les cotes sont simulées avec une marge de 4,5 à 7,5 %, l'EV est calculée avec la formule officielle `EV = p × cote − 1`. Les valeurs « GPT / Claude / DeepSeek » de la démo sont des perturbations de l'estimation statistique, explicitement signalées : **aucune IA n'est appelée en démo**. Le backtest de démo calcule de vrais scores de Brier, mais sur des matchs simulés.
+Les probabilités de démo ne sont pas tirées au hasard : le **vrai moteur statistique** est exécuté dans le navigateur sur un historique fictif (plusieurs saisons simulées à partir des forces des équipes du catalogue), avec la même validation et la même mise en forme que la production. Certaines rencontres ne sont pas publiées quand la validation échoue : c'est le comportement réel du moteur. Les cotes sont simulées avec une marge de 4,5 à 7,5 %, l'EV est calculée avec la formule officielle `EV = p × cote − 1`. Les valeurs « GPT / Claude / DeepSeek » de la démo sont des perturbations de l'estimation statistique, explicitement signalées : **aucune IA n'est appelée en démo**. Le backtest de démo calcule de vrais scores de Brier, mais sur des matchs simulés.
 
 ## Base de données (Phase 2)
 
@@ -69,6 +70,26 @@ admin   ──(JWT + rôle admin)─┘     │
                                    ├─► refresh_data_quality (calcul à partir des données présentes)
                                    └─► provider_status (connecté seulement après appel réel) + sync_runs
 ```
+
+## Moteur statistique (Phase 4)
+
+Code pur TypeScript dans `supabase/functions/_shared/engine/`, exécuté par l'Edge Function `stats-engine` (une requête par compétition, sous la limite de 2 s de CPU) et, en démo, dans le navigateur.
+
+| Étape | Méthode |
+| ----- | ------- |
+| Contrôle qualité | Doublons, scores invalides, matchs futurs, équipes identiques : écartés et comptés |
+| Indicateurs | Elo chronologique (écart de buts, régression inter-saisons), forme récente — toujours calculés **avant** chaque match |
+| Modèles | Poisson bayésien (a priori Gamma, demi-vie), Dixon-Coles (ρ par vraisemblance profilée), Elo + régression logistique ordinale, gradient boosting (souches, arrêt précoce, activé à partir de 400 échantillons) |
+| Validation | Fenêtres glissantes chronologiques sur les 20 % les plus récents, réentraînement avant chaque fenêtre ; log loss et Brier contre la référence « fréquences de base » |
+| Ensemble | Poids appris hors échantillon (les fréquences de base font partie du mélange), calibration par température, score de l'ensemble en validation croisée |
+| Publication | Uniquement si l'ensemble bat la référence et si chaque équipe a assez de matchs ; sinon motif explicite |
+| Marchés | 1X2, double chance, remboursé si nul, plus/moins 0,5 à 4,5, les deux marquent, buts par équipe, scores exacts — rien qui exige des données non utilisées (corners, cartons, mi-temps) |
+| Monte-Carlo | 10 000 / 50 000 / 100 000 tirages, forces tirées dans leur loi a posteriori ; erreur standard et intervalles à 90 % publiés |
+| Incertitude | Faible / modérée / élevée selon l'historique, le désaccord des modèles, la largeur des intervalles et la qualité des données |
+
+Extensibilité : un modèle entraîné ailleurs s'ajoute au registre `engine_models` (`kind = 'trained'`, coefficients dans `parameters`) ; il est validé comme les autres avant d'entrer dans l'ensemble.
+
+Stockage : `engine_runs` (qualité, validation, paramètres), `engine_outputs` (sortie complète par rencontre, vue `latest_engine_outputs`), `model_estimates` (1X2 de chaque sous-modèle) et `predictions` immuables (nouveau jeu seulement si le 1X2 bouge d'au moins 2 points).
 
 ## Sécurité
 

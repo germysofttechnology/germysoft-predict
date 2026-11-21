@@ -109,7 +109,15 @@ export interface SportsAdapter {
   health(key: string): Promise<HealthResult>;
   fixtures(key: string, competitions: CompetitionRef[], from: string, to: string): Promise<NormalizedFixture[]>;
   standings(key: string, competition: CompetitionRef): Promise<{ season: string; rows: NormalizedStanding[] } | null>;
+  /** Historique complet des dernières saisons (apprentissage du moteur statistique). */
+  history(key: string, competition: CompetitionRef, seasons: number): Promise<HistoryResult>;
   searchCompetition(key: string, hint: SearchHint): Promise<CompetitionCandidate[]>;
+}
+
+export interface HistoryResult {
+  fixtures: NormalizedFixture[];
+  /** Bilan par saison ; une saison refusée par l'offre du fournisseur est signalée, pas inventée. */
+  seasons: { season: string; count: number; error?: string }[];
 }
 
 export interface SearchHint {

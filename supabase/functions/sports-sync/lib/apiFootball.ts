@@ -8,6 +8,7 @@ import {
   ProviderError,
   type CompetitionCandidate,
   type CompetitionRef,
+  type HistoryResult,
   type HttpClient,
   type MatchStatus,
   type NormalizedFixture,
@@ -18,10 +19,25 @@ import {
 const BASE = "https://v3.football.api-sports.io";
 
 const STATUS: Record<string, MatchStatus> = {
-  TBD: "scheduled", NS: "scheduled",
-  "1H": "live", HT: "live", "2H": "live", ET: "live", BT: "live", P: "live", SUSP: "live", INT: "live", LIVE: "live",
-  FT: "finished", AET: "finished", PEN: "finished", AWD: "finished", WO: "finished",
-  PST: "postponed", CANC: "cancelled", ABD: "abandoned",
+  TBD: "scheduled",
+  NS: "scheduled",
+  "1H": "live",
+  HT: "live",
+  "2H": "live",
+  ET: "live",
+  BT: "live",
+  P: "live",
+  SUSP: "live",
+  INT: "live",
+  LIVE: "live",
+  FT: "finished",
+  AET: "finished",
+  PEN: "finished",
+  AWD: "finished",
+  WO: "finished",
+  PST: "postponed",
+  CANC: "cancelled",
+  ABD: "abandoned",
 };
 
 // deno-lint-ignore no-explicit-any
@@ -135,6 +151,27 @@ export function apiFootballAdapter(http: HttpClient): SportsAdapter {
       if (!season) return null;
       const res = await get(`/standings?${qs({ league: competition.externalId, season })}`, key);
       return mapApiFootballStandings(res.body);
+    },
+
+    async history(key, competition: CompetitionRef, seasons: number) {
+      const leagues = await get(`/leagues?${qs({ id: competition.externalId, current: "true" })}`, key);
+      const current = Number((leagues.body as Any).response?.[0]?.seasons?.find((s: Any) => s.current)?.year);
+      if (!Number.isFinite(current)) return { fixtures: [], seasons: [] };
+      const out: HistoryResult = { fixtures: [], seasons: [] };
+      for (let year = current; year > current - seasons; year--) {
+        try {
+          const res = await get(`/fixtures?${qs({ league: competition.externalId, season: year, timezone: "UTC" })}`, key);
+          const items = ((res.body as Any).response as Any[])
+            .map((i) => mapApiFootballFixture(i, competition.code))
+            .filter((f): f is NormalizedFixture => f != null);
+          out.fixtures.push(...items);
+          out.seasons.push({ season: String(year), count: items.length });
+        } catch (e) {
+          if (e instanceof ProviderError && e.kind === "rate_limit") throw e;
+          out.seasons.push({ season: String(year), count: 0, error: e instanceof Error ? e.message : String(e) });
+        }
+      }
+      return out;
     },
 
     async searchCompetition(key, hint) {

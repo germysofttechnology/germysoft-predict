@@ -1,3 +1,5 @@
+import type { EngineAnalysis } from "./engine";
+
 /**
  * Modèle de domaine GermySoft-Predict.
  * Architecture multi-sports : chaque sport possède ses marchés et ses modèles.
@@ -120,6 +122,8 @@ export interface MatchInsight {
   bestValue: ValueOpportunity | null;
   /** Raison de l'absence de probabilités, affichée à la place de la barre 1X2 */
   statsNote?: string;
+  /** Dernière sortie complète du moteur statistique (marchés, simulations, incertitude) */
+  engine?: EngineAnalysis | null;
 }
 
 export interface Match {

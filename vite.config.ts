@@ -8,7 +8,11 @@ export default defineConfig(({ mode }) => ({
   base: mode === "preview" ? "./" : "/",
   plugins: [react()],
   resolve: {
-    alias: { "@": path.resolve(__dirname, "./src") },
+    alias: {
+      "@engine": path.resolve(__dirname, "./supabase/functions/_shared/engine"),
+      "@functions": path.resolve(__dirname, "./supabase/functions"),
+      "@": path.resolve(__dirname, "./src"),
+    },
   },
   server: { port: 8080, host: true },
   build: {

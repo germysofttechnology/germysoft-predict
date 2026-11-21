@@ -22,6 +22,7 @@ import Subscriptions from "@/pages/Subscriptions";
 import NotificationsPage from "@/pages/Notifications";
 import Admin from "@/pages/Admin";
 import AllMatches from "@/pages/AllMatches";
+import DeepAnalysis from "@/pages/DeepAnalysis";
 import NotFound from "@/pages/NotFound";
 
 const queryClient = new QueryClient({
@@ -36,6 +37,7 @@ const Router = env.useHashRouter ? HashRouter : BrowserRouter;
 const IMPLEMENTED: Record<string, () => JSX.Element | null> = {
   "/matchs-du-jour": MatchesToday,
   "/matchs": AllMatches,
+  "/analyse": DeepAnalysis,
   "/favoris": Favorites,
   "/notifications": NotificationsPage,
   "/abonnements": Subscriptions,

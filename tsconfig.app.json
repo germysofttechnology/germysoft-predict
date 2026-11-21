@@ -17,7 +17,7 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "baseUrl": ".",
-    "paths": { "@/*": ["./src/*"] },
+    "paths": { "@/*": ["./src/*"], "@engine/*": ["./supabase/functions/_shared/engine/*"], "@functions/*": ["./supabase/functions/*"] },
     "types": ["vite/client"]
   },
   "include": ["src"]

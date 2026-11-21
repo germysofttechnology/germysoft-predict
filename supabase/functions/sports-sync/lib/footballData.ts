@@ -6,6 +6,7 @@ import { qs, toInt } from "./http.ts";
 import {
   ProviderError,
   type CompetitionRef,
+  type HistoryResult,
   type HttpClient,
   type MatchStatus,
   type NormalizedFixture,
@@ -16,10 +17,16 @@ import {
 const BASE = "https://api.football-data.org/v4";
 
 const STATUS: Record<string, MatchStatus> = {
-  SCHEDULED: "scheduled", TIMED: "scheduled",
-  IN_PLAY: "live", PAUSED: "live", LIVE: "live",
-  FINISHED: "finished", AWARDED: "finished",
-  POSTPONED: "postponed", SUSPENDED: "postponed", CANCELLED: "cancelled",
+  SCHEDULED: "scheduled",
+  TIMED: "scheduled",
+  IN_PLAY: "live",
+  PAUSED: "live",
+  LIVE: "live",
+  FINISHED: "finished",
+  AWARDED: "finished",
+  POSTPONED: "postponed",
+  SUSPENDED: "postponed",
+  CANCELLED: "cancelled",
 };
 
 // deno-lint-ignore no-explicit-any
@@ -112,6 +119,27 @@ export function footballDataAdapter(http: HttpClient): SportsAdapter {
           if (f) out.push(f);
         }
         start.setTime(chunkEnd.getTime() + 86_400_000);
+      }
+      return out;
+    },
+
+    async history(key, competition: CompetitionRef, seasons: number) {
+      const info = await get(`/competitions/${encodeURIComponent(competition.externalId)}`, key);
+      const start = Number(String((info.body as Any)?.currentSeason?.startDate ?? "").slice(0, 4));
+      if (!Number.isFinite(start) || start < 1900) return { fixtures: [], seasons: [] };
+      const out: HistoryResult = { fixtures: [], seasons: [] };
+      for (let year = start; year > start - seasons; year--) {
+        try {
+          const res = await get(`/competitions/${encodeURIComponent(competition.externalId)}/matches?${qs({ season: year })}`, key);
+          const items = (((res.body as Any)?.matches ?? []) as Any[])
+            .map((m) => mapFootballDataMatch(m, competition.code))
+            .filter((f): f is NormalizedFixture => f != null);
+          out.fixtures.push(...items);
+          out.seasons.push({ season: String(year), count: items.length });
+        } catch (e) {
+          if (e instanceof ProviderError && e.kind === "rate_limit") throw e;
+          out.seasons.push({ season: String(year), count: 0, error: e instanceof Error ? e.message : String(e) });
+        }
       }
       return out;
     },

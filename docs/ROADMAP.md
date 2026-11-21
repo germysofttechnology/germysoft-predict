@@ -29,8 +29,15 @@
 - Planification pg_cron (secret généré en base) : calendrier quotidien, classements quotidiens, résultats horaires, cotes quotidiennes. Sans effet tant qu'aucun fournisseur n'est activé.
 - Interface : matchs réels, scores, probabilités implicites du marché (étiquetées), page Tous les matchs + classement, administration Données sportives (test, activation, synchronisation, correspondances, historique).
 
-## Phases 4 → 11
-4. Moteur statistique serveur : Poisson, Dixon-Coles, Elo, régression logistique, gradient boosting, Monte-Carlo (10k/50k/100k), calibration, bayésien.
+## ✅ Phase 4 — Moteur statistique
+- Moteur pur partagé (`supabase/functions/_shared/engine/`) : Poisson bayésien, Dixon-Coles, Elo, régression logistique ordinale, gradient boosting, calibration par température, Monte-Carlo 10k/50k/100k avec incertitude sur les paramètres.
+- Pipeline : contrôle qualité → indicateurs sans fuite → validation chronologique → ensemble pondéré hors échantillon → calibration → marchés → simulations → incertitude.
+- Publication seulement si le moteur bat la référence en validation et si les équipes ont assez de matchs ; motif affiché sinon.
+- Edge Function `stats-engine` (déployée), RPC `engine_training_data` / `ingest_engine_run`, tables `engine_models`, `engine_runs`, `engine_outputs`, prédictions immuables dédupliquées, exécutions planifiées 3 fois par jour.
+- Import de l'historique des saisons (`sports-sync` › `history`) pour l'apprentissage.
+- Interface : probabilités réelles dans le Dashboard, page Analyse approfondie (modèles, matrice des scores, marchés, simulation, validation), onglet Administration › Moteur statistique ; démo calculée par le vrai moteur sur un historique fictif.
+
+## Phases 5 → 11
 5. GermySoft AI Orchestrator : trois agents, sortie JSON validée par schéma strict, tolérance aux pannes.
 6. Consensus : moyenne pondérée par performance hors échantillon, médiane, écart, désaccord expliqué.
 7. Générateur de combinaisons (exhaustif / optimisé, corrélations) et simulateur.

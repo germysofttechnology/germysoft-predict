@@ -13,8 +13,9 @@ Plateforme d'intelligence artificielle et de prédiction sportive éditée par *
 | 1 | Identité graphique, navigation, page de connexion, Dashboard | ✅ Livrée |
 | 2 | Supabase : authentification, rôles, offres et quotas, schéma, RLS, jeu responsable | ✅ Livrée |
 | 3 | Fournisseurs de données sportives (API-Football, Sportmonks, football-data.org, The Odds API), synchronisation planifiée | ✅ Livrée |
-| 4 | Moteur statistique et probabilités | ⏭️ Suivante |
-| 5 – 11 | Multi-IA, consensus, combinaisons, Value Bets, historique, administration complète, tests | Planifiées |
+| 4 | Moteur statistique : Poisson bayésien, Dixon-Coles, Elo, régression logistique, gradient boosting, validation hors échantillon, calibration, Monte-Carlo | ✅ Livrée |
+| 5 | Intégration OpenAI, Claude et DeepSeek | ⏭️ Suivante |
+| 6 – 11 | Consensus, combinaisons, Value Bets, historique, administration complète, tests | Planifiées |
 
 Voir [docs/ROADMAP.md](docs/ROADMAP.md) et [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -33,8 +34,8 @@ L'application se connecte au projet Supabase **GermySoftPredict** (URL et clé *
 | `npm run dev` | Serveur de développement |
 | `npm run build` | Build de production (`dist/`) |
 | `npm run build:preview` | Build statique autonome (chemins relatifs + routage par hash) |
-| `npm test` | Tests unitaires : noyau statistique, adaptateurs fournisseurs, conversions (Vitest) |
-| `npm run test:db` | 93 tests du schéma SQL, des RLS et des imports (Postgres embarqué) |
+| `npm test` | 68 tests unitaires : moteur statistique, adaptateurs fournisseurs, conversions (Vitest) |
+| `npm run test:db` | 131 tests du schéma SQL, des RLS, des imports et du moteur (Postgres embarqué) |
 | `npm run lint` / `npm run typecheck` | Qualité du code |
 
 ## Pile technique

@@ -1,4 +1,7 @@
-import { CircleCheck, CircleDashed, Clock } from "lucide-react";
+import { CircleCheck, CircleDashed, Clock, Microscope } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { UncertaintyBadge } from "@/components/engine/EngineBits";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ProbabilityBar, ProbabilityLegend } from "@/components/brand/ProbabilityBar";
 import { DemoTag } from "@/components/common/Panel";
@@ -37,7 +40,14 @@ const MODEL_DOT: Record<string, string> = {
 
 export function MatchDetailDialog({ insight, onOpenChange }: { insight: MatchInsight | null; onOpenChange: (open: boolean) => void }) {
   const source = useDataSource();
+  const navigate = useNavigate();
   const isDemo = source.kind === "demo";
+  const openAnalysis = (i: MatchInsight) => {
+    const d = new Date(i.match.kickoff);
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    onOpenChange(false);
+    navigate(`/analyse?date=${day}&match=${encodeURIComponent(i.match.id)}`);
+  };
   return (
     <Dialog open={Boolean(insight)} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl">
@@ -63,7 +73,10 @@ export function MatchDetailDialog({ insight, onOpenChange }: { insight: MatchIns
               {insight.stats ? (
                 <div className="mt-5">
                   <ProbabilityBar p={insight.stats.probabilities} size="lg" showLabels />
-                  <ProbabilityLegend className="mt-3" />
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                    <ProbabilityLegend />
+                    {insight.engine?.uncertainty && <UncertaintyBadge level={insight.engine.uncertainty.level} />}
+                  </div>
                 </div>
               ) : (
                 <>
@@ -95,7 +108,7 @@ export function MatchDetailDialog({ insight, onOpenChange }: { insight: MatchIns
                   </thead>
                   <tbody>
                     {insight.stats && (
-                      <Row label="Modèle statistique" note="Poisson" p={insight.stats.probabilities} accent={MODEL_DOT["germysoft-stats"]} />
+                      <Row label="Modèle statistique" note="ensemble calibré" p={insight.stats.probabilities} accent={MODEL_DOT["germysoft-stats"]} />
                     )}
                     {insight.aiEstimates.map((e) => (
                       <Row
@@ -183,7 +196,9 @@ export function MatchDetailDialog({ insight, onOpenChange }: { insight: MatchIns
                     </p>
                     <p className="mt-1 tabular">
                       EV estimée = {formatPercent(insight.bestValue.modelProbability, 1)} × {formatOdds(insight.bestValue.odds)} − 1 ={" "}
-                      <span className="font-semibold text-success">{formatSigned(insight.bestValue.expectedValue * 100, 1, " %")}</span>
+                      <span className="whitespace-nowrap font-semibold text-success">
+                        {formatSigned(insight.bestValue.expectedValue * 100, 1, " %")}
+                      </span>
                     </p>
                     <p className="mt-2 text-xs text-muted-foreground">Une EV positive reste une estimation incertaine : ce pari peut perdre.</p>
                   </div>
@@ -214,6 +229,15 @@ export function MatchDetailDialog({ insight, onOpenChange }: { insight: MatchIns
                 Score {insight.match.dataQuality.score}/100. Les statistiques non fournies par la source ne sont jamais complétées artificiellement.
               </p>
             </div>
+
+            {insight.engine && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t px-6 py-4">
+                <p className="text-sm text-muted-foreground">Marchés, matrice des scores, simulations et comparaison des modèles.</p>
+                <Button variant="secondary" size="sm" onClick={() => openAnalysis(insight)}>
+                  <Microscope /> Ouvrir l'analyse approfondie
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </DialogContent>

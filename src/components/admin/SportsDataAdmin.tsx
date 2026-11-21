@@ -1,4 +1,4 @@
-import { CalendarClock, Link2, LoaderCircle, Play, PlugZap, Save } from "lucide-react";
+import { CalendarClock, History, Link2, LoaderCircle, Play, PlugZap, Save } from "lucide-react";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -21,6 +21,7 @@ const JOB_LABELS: Record<SyncJob, string> = {
   results: "Résultats",
   standings: "Classements",
   odds: "Cotes",
+  history: "Historique des saisons",
 };
 
 const SCHEDULE = [
@@ -28,6 +29,8 @@ const SCHEDULE = [
   ["Classements", "chaque nuit à 03:40 (UTC)"],
   ["Scores et statuts", "toutes les heures, de 10 h à 1 h (UTC)"],
   ["Cotes", "chaque jour à 09:20 (UTC)"],
+  ["Historique des saisons (2 compétitions)", "chaque nuit à 02:40 (UTC)"],
+  ["Moteur statistique", "04:15, 10:15 et 16:15 (UTC)"],
 ];
 
 function db() {
@@ -165,6 +168,7 @@ export function SportsDataAdmin() {
                 ["fixtures", "fixtures", "Synchroniser le calendrier", CalendarClock, !active],
                 ["results", "results", "Mettre à jour les résultats", Play, !active],
                 ["standings", "standings", "Mettre à jour les classements", Play, !active],
+                ["history", "history", "Importer l'historique (2 compétitions)", History, !active],
                 ["map-odds", "map-competitions", "Associer les compétitions (cotes)", Link2, !odds?.enabled],
                 ["odds", "odds", "Récupérer les cotes", Play, !odds?.enabled],
               ] as const

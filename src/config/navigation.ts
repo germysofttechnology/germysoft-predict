@@ -87,7 +87,8 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Analyse approfondie",
         icon: Microscope,
         phase: 4,
-        description: "Fiche détaillée d'un match : forme, confrontations, absences, scénarios et incertitudes.",
+        description:
+          "Sorties complètes du moteur statistique pour une rencontre : modèles comparés, matrice des scores, marchés, simulations et incertitudes.",
         requires: ["Données sportives (Phase 3)", "Moteur statistique (Phase 4)"],
       },
     ],

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { AccountRequired } from "@/components/common/AccountRequired";
 import { SportsDataAdmin } from "@/components/admin/SportsDataAdmin";
+import { EngineAdmin } from "@/components/admin/EngineAdmin";
 import { Panel, PanelHeader } from "@/components/common/Panel";
 import { ErrorState } from "@/components/common/states";
 import { Input, Select } from "@/components/ui/input";
@@ -63,7 +64,7 @@ function AdminLive() {
   const queryClient = useQueryClient();
   const users = useAdminUsers();
   const [filter, setFilter] = useState("");
-  const [tab, setTab] = useState<"users" | "sports" | "audit">("users");
+  const [tab, setTab] = useState<"users" | "sports" | "engine" | "audit">("users");
   const audit = useQuery({
     queryKey: ["admin", "audit"],
     queryFn: async () => {
@@ -106,6 +107,7 @@ function AdminLive() {
           [
             ["users", "Utilisateurs"],
             ["sports", "Données sportives"],
+            ["engine", "Moteur statistique"],
             ["audit", "Journal d'audit"],
           ] as const
         ).map(([id, label]) => (
@@ -126,6 +128,7 @@ function AdminLive() {
       </div>
 
       {tab === "sports" && <SportsDataAdmin />}
+      {tab === "engine" && <EngineAdmin />}
 
       {tab === "users" && (
         <Panel>

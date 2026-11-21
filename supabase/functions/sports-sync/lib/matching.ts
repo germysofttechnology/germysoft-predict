@@ -5,8 +5,36 @@
  */
 
 const STOPWORDS = new Set([
-  "fc", "cf", "afc", "sc", "ac", "as", "ssc", "us", "cd", "ud", "rc", "rcd", "sd", "club", "de", "the", "calcio",
-  "1", "sv", "vfb", "vfl", "tsg", "bsc", "fk", "sk", "real", "olympique", "stade", "association", "sporting",
+  "fc",
+  "cf",
+  "afc",
+  "sc",
+  "ac",
+  "as",
+  "ssc",
+  "us",
+  "cd",
+  "ud",
+  "rc",
+  "rcd",
+  "sd",
+  "club",
+  "de",
+  "the",
+  "calcio",
+  "1",
+  "sv",
+  "vfb",
+  "vfl",
+  "tsg",
+  "bsc",
+  "fk",
+  "sk",
+  "real",
+  "olympique",
+  "stade",
+  "association",
+  "sporting",
 ]);
 
 export function normalizeTeamName(name: string): string[] {

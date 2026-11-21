@@ -229,6 +229,80 @@ await as(A, async () => {
 await expectError("deux fournisseurs sportifs actifs refusés (index)", () => q("update public.provider_status set enabled=true where kind='sports_data'"), "provider_one_enabled_sports_data");
 await q("delete from public.user_roles where user_id=$1", [A]);
 
+console.log("\nPhase 4 : moteur statistique");
+const td = (await q("select public.engine_training_data('eng-premier-league') d")).rows[0].d;
+ok("données d'entraînement : 12 matchs terminés", td.history.length === 12, String(td.history.length));
+ok("historique au format compact [id, ms, dom, ext, bd, be]", td.history[0].length === 6 && typeof td.history[0][1] === "number");
+ok("rencontre à venir avec noms et qualité", td.fixtures.length === 1 && td.fixtures[0].id === m.id && td.fixtures[0].home_name === "Équipe 1" && td.fixtures[0].data_quality > 0);
+ok("une seule cote retenue par bookmaker et sélection", td.odds.length === 1 && td.odds[0].bookmaker === "bk1", JSON.stringify(td.odds));
+ok("registre des modèles et paramètres transmis", td.models.length === 6 && td.settings.simulations === 10000);
+await expectError("compétition inconnue refusée", () => q("select public.engine_training_data('inconnue')"), "inconnue");
+
+const runBody = (status = "success", kept = 12) => JSON.stringify({ engineVersion: "gs-engine-test", status, settings: {}, quality: { kept }, validation: { passed: true }, timings: { total: 321 }, fixturesTotal: 1, fixturesPublished: status === "success" ? 1 : 0 });
+const output = (home, extra = {}) => ({
+  match_id: m.id, status: "published", probabilities: { home, draw: 0.27, away: 0.73 - home }, uncertainty_level: "modérée", data_quality: 40,
+  payload: { uncertainty: { reasons: ["Historique limité"] } },
+  model_estimates: [{ model: "dixon-coles", market: "FT_1X2", selection: "home", probability: home }, { model: "ensemble", market: "FT_1X2", selection: "home", probability: home }],
+  predictions: [["FT_1X2", "home", home], ["FT_1X2", "draw", 0.27], ["FT_1X2", "away", 0.73 - home], ["OU_2.5", "over", 0.55], ["OU_2.5", "under", 0.45]]
+    .map(([market, selection, probability]) => ({ market, selection, probability, odds_observed: market === "FT_1X2" && selection === "home" ? 2.0 : null, bookmaker: "bk1", market_probability: null, expected_value: market === "FT_1X2" && selection === "home" ? home * 2 - 1 : null })),
+  consensus: { source: "germysoft-stats" }, inputs_snapshot: { historyMatches: 12 }, ...extra,
+});
+const ingest = (outputs, status = "success", kept = 12, trigger = "cron") => q("select public.ingest_engine_run('eng-premier-league', $1, null, $2::jsonb, $3::jsonb) r", [trigger, runBody(status, kept), JSON.stringify(outputs)]);
+const g1 = (await ingest([output(0.46)])).rows[0].r;
+ok("exécution enregistrée : 1 sortie publiée, 5 prédictions", g1.published === 1 && g1.predictions === 5, JSON.stringify(g1));
+ok("prédiction avec cote et espérance", (await q("select odds_observed, expected_value, models_used from public.predictions where match_id=$1 and market='FT_1X2' and selection='home'", [m.id])).rows[0].models_used[0] === "germysoft-stats");
+ok("estimations des sous-modèles enregistrées", (await q("select count(*)::int n from public.model_estimates where match_id=$1 and source='germysoft-stats'", [m.id])).rows[0].n === 2);
+ok("analyse terminée rattachée", (await q("select a.status from public.analysis_runs a join public.engine_outputs e on e.analysis_run_id = a.id where e.match_id=$1", [m.id])).rows[0].status === "done");
+const ps = (await q("select state, last_checked_at, message from public.provider_status where id='germysoft-stats'")).rows[0];
+ok("moteur « connecté » après une exécution réelle", ps.state === "connected" && ps.last_checked_at && ps.message.includes("1/1"), JSON.stringify(ps));
+
+const g2 = (await ingest([output(0.47)])).rows[0].r;
+ok("probabilités quasi identiques : aucune nouvelle prédiction", g2.published === 1 && g2.predictions === 0, JSON.stringify(g2));
+ok("la sortie est tout de même historisée", (await q("select count(*)::int n from public.engine_outputs where match_id=$1", [m.id])).rows[0].n === 2);
+ok("vue : une seule dernière sortie par rencontre", (await q("select count(*)::int n from public.latest_engine_outputs where match_id=$1", [m.id])).rows[0].n === 1);
+const g3 = (await ingest([output(0.52)])).rows[0].r;
+ok("variation ≥ 2 points : nouveau jeu de prédictions", g3.predictions === 5, JSON.stringify(g3));
+
+const g4 = (await ingest([{ ...output(0.5), match_id: "00000000-0000-0000-0000-0000000000f1" }])).rows[0].r;
+ok("rencontre d'une autre compétition ignorée", g4.skipped === 1 && g4.outputs === 0, JSON.stringify(g4));
+const g5 = (await ingest([{ match_id: m.id, status: "insufficient_data", reason: "Historique insuffisant pour Équipe 2", probabilities: null, payload: {}, predictions: [{ market: "FT_1X2", selection: "home", probability: 0.9 }] }], "partial")).rows[0].r;
+ok("rencontre non publiée : aucune prédiction", g5.outputs === 1 && g5.published === 0 && g5.predictions === 0, JSON.stringify(g5));
+ok("analyse partielle avec motif", (await q("select status, error from public.analysis_runs order by created_at desc, id limit 50")).rows.some((r) => r.status === "partial" && r.error.includes("Équipe 2")));
+await expectError("sortie publiée sans probabilités refusée", () => q("insert into public.engine_outputs (match_id, engine_run_id, engine_version, status) select $1, id, 'x', 'published' from public.engine_runs limit 1", [m.id]), "engine_outputs_published_has_probabilities");
+await expectError("statut d'exécution invalide refusé", () => q("select public.ingest_engine_run('eng-premier-league','cron',null,'{\"status\":\"bidon\"}','[]')"), "invalide");
+await ingest([], "skipped", 0);
+ok("exécution sans données : statut inchangé", (await q("select state from public.provider_status where id='germysoft-stats'")).rows[0].state === "connected");
+await ingest([], "failed", 0);
+ok("échec : moteur en erreur", (await q("select state from public.provider_status where id='germysoft-stats'")).rows[0].state === "error");
+
+await as(A, async () => {
+  ok("utilisateur lit les sorties du moteur", (await q("select count(*)::int n from public.engine_outputs")).rows[0].n >= 4);
+  ok("utilisateur lit les exécutions et le registre", (await q("select count(*)::int n from public.engine_runs")).rows[0].n >= 6 && (await q("select count(*)::int n from public.engine_models")).rows[0].n === 6);
+  await expectError("utilisateur : ingest_engine_run interdit", () => q("select public.ingest_engine_run('eng-premier-league','cron',null,'{}','[]')"), "permission denied");
+  await expectError("utilisateur : engine_training_data interdit", () => q("select public.engine_training_data('eng-premier-league')"), "permission denied");
+  await expectError("utilisateur : écriture des sorties interdite", () => q("delete from public.engine_outputs"), "permission denied");
+  await expectError("non-admin : paramètres du moteur interdits", () => q(`select public.admin_set_engine_settings('{"simulations":50000}')`), "administrateurs");
+  await expectError("non-admin : registre des modèles interdit", () => q("select public.admin_set_engine_model('poisson', false)"), "administrateurs");
+});
+await as(null, async () => {
+  await expectError("visiteur : sorties du moteur inaccessibles", () => q("select * from public.engine_outputs"), "permission denied");
+  await expectError("visiteur : vue inaccessible", () => q("select * from public.latest_engine_outputs"), "permission denied");
+});
+await q("insert into public.user_roles (user_id, role) values ($1, 'admin')", [A]);
+await as(A, async () => {
+  const st2 = (await q(`select public.admin_set_engine_settings('{"simulations":50000,"halfLifeDays":240}') s`)).rows[0].s;
+  ok("admin : 50 000 simulations, autres paramètres conservés", st2.simulations === 50000 && st2.halfLifeDays === 240 && st2.horizonDays === 4, JSON.stringify(st2));
+  await expectError("nombre de simulations hors liste refusé", () => q(`select public.admin_set_engine_settings('{"simulations":12345}')`), "10 000");
+  await expectError("paramètre inconnu refusé", () => q(`select public.admin_set_engine_settings('{"api_key":"x"}')`), "inconnu");
+  await expectError("demi-vie hors bornes refusée", () => q(`select public.admin_set_engine_settings('{"halfLifeDays":5}')`), "Demi-vie");
+  await expectError("calibration non désactivable", () => q("select public.admin_set_engine_model('calibration', false)"), "ne peut pas");
+  for (const id of ["poisson", "dixon-coles", "elo-logistic"]) await q("select public.admin_set_engine_model($1, false)", [id]);
+  await expectError("dernier modèle actif protégé", () => q("select public.admin_set_engine_model('gradient-boosting', false)"), "au moins un");
+  for (const id of ["poisson", "dixon-coles", "elo-logistic"]) await q("select public.admin_set_engine_model($1, true)", [id]);
+  ok("actions du moteur journalisées", (await q("select count(*)::int n from public.audit_logs where action like 'engine.%'")).rows[0].n === 7);
+});
+await q("delete from public.user_roles where user_id=$1", [A]);
+
 console.log("\nSecret des tâches planifiées");
 const secret = (await q("select value from private.app_secrets where name='cron_secret'")).rows[0].value;
 ok("secret généré (64 caractères hexadécimaux)", /^[0-9a-f]{64}$/.test(secret));

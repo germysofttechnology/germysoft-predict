@@ -11,14 +11,19 @@
   7. `cron_secret` — secret des tâches planifiées (généré en base)
   8. `schedule_sync_jobs` — pg_cron + pg_net vers `sports-sync`
   9. `tune_sync_cadence` — cadences adaptées aux offres gratuites
-- `tests/rls.test.mjs` — 93 tests exécutés sur un Postgres embarqué (`npm run test:db`).
+  10. `stats_engine` — registre des modèles, exécutions, sorties du moteur, RPC d'entraînement et d'enregistrement, paramètres
+  11. `schedule_stats_engine` — exécutions planifiées du moteur (04:15, 10:15, 16:15 UTC) et import nocturne de l'historique
+- `tests/rls.test.mjs` — 131 tests exécutés sur un Postgres embarqué (`npm run test:db`).
 - `functions/sports-sync/` — Edge Function de synchronisation (déployée, `verify_jwt = false`, authentification interne : admin JWT ou secret de tâche planifiée).
+- `functions/stats-engine/` — Edge Function du moteur statistique (déployée, même authentification). Le moteur lui-même est dans `functions/_shared/engine/`.
+
+Déploiement des fonctions avec la CLI : `supabase functions deploy sports-sync --no-verify-jwt` et `supabase functions deploy stats-engine --no-verify-jwt` (la CLI regroupe `_shared` automatiquement). Les versions en ligne ont été déployées sous forme d'un fichier unique généré par esbuild à partir de ces sources.
 
 ## Brancher un fournisseur de données
 1. Créer la clé chez le fournisseur choisi.
 2. Supabase › Edge Functions › Secrets : ajouter `API_FOOTBALL_KEY`, `FOOTBALL_DATA_TOKEN`, `SPORTMONKS_TOKEN` et/ou `THE_ODDS_API_KEY`.
-3. Application › Administration › Données sportives : « Tester la connexion », « Utiliser comme source », « Associer les compétitions », puis « Synchroniser le calendrier ».
-4. Les tâches planifiées prennent ensuite le relais automatiquement.
+3. Application › Administration › Données sportives : « Tester la connexion », « Utiliser comme source », « Associer les compétitions », « Synchroniser le calendrier », puis « Importer l'historique » (saison en cours et précédente, nécessaire au moteur : au moins 210 matchs terminés par compétition).
+4. Administration › Moteur statistique : « Exécuter » pour une première analyse ; les tâches planifiées prennent ensuite le relais automatiquement.
 
 ## Attribuer le rôle administrateur
 Après l'inscription du compte concerné (éditeur SQL Supabase) :
