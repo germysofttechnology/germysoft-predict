@@ -1,0 +1,132 @@
+@import "@fontsource-variable/geist";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Mode clair (activé via la classe .light sur <html>) */
+  :root {
+    --background: 220 33% 97%;
+    --foreground: 220 49% 9%;
+    --panel: 0 0% 100%;
+    --panel-raised: 220 33% 98%;
+    --border: 218 24% 88%;
+    --input: 218 24% 86%;
+    --ring: 221 83% 53%;
+    --muted: 218 30% 94%;
+    --muted-foreground: 218 14% 42%;
+    --accent: 221 83% 96%;
+    --accent-foreground: 221 83% 40%;
+    --primary: 221 83% 53%;
+    --primary-foreground: 0 0% 100%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --signal: 221 83% 53%;
+    --cyan: 189 94% 37%;
+    --success: 142 76% 32%;
+    --warning: 32 95% 44%;
+
+    --model-gpt: 221 83% 53%;
+    --model-claude: 32 95% 46%;
+    --model-deepseek: 189 94% 37%;
+    --model-stats: 218 20% 38%;
+
+    --outcome-home: 221 83% 53%;
+    --outcome-draw: 218 16% 72%;
+    --outcome-away: 189 94% 40%;
+
+    --sidebar: 0 0% 100%;
+    --sidebar-border: 218 24% 90%;
+    --sidebar-active: 221 83% 96%;
+  }
+
+  /* Mode sombre — par défaut */
+  .dark {
+    --background: 220 49% 8%; /* #0B1220 */
+    --foreground: 216 33% 93%;
+    --panel: 217 46% 12%; /* #111C2E */
+    --panel-raised: 217 40% 15%;
+    --border: 217 33% 19%;
+    --input: 217 33% 22%;
+    --ring: 221 83% 60%;
+    --muted: 217 38% 15%;
+    --muted-foreground: 216 18% 62%;
+    --accent: 221 60% 18%;
+    --accent-foreground: 213 94% 78%;
+    --primary: 221 83% 53%; /* #2563EB */
+    --primary-foreground: 0 0% 100%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    --signal: 221 83% 58%;
+    --cyan: 189 94% 43%; /* #06B6D4 */
+    --success: 142 70% 45%; /* #16A34A éclairci pour le contraste */
+    --warning: 38 92% 50%; /* #F59E0B */
+
+    --model-gpt: 221 83% 62%;
+    --model-claude: 38 92% 55%;
+    --model-deepseek: 189 94% 48%;
+    --model-stats: 216 25% 82%;
+
+    --outcome-home: 221 83% 58%;
+    --outcome-draw: 217 20% 38%;
+    --outcome-away: 189 94% 43%;
+
+    --sidebar: 221 50% 7%;
+    --sidebar-border: 217 33% 15%;
+    --sidebar-active: 221 60% 16%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "ss01", "cv11";
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  /* Chiffres alignés pour les cotes et probabilités */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  ::selection {
+    background: hsl(var(--primary) / 0.35);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Panneau de base : bordure fine + léger reflet supérieur, sans ombre grise */
+  .panel {
+    @apply rounded-panel border bg-panel;
+    box-shadow: inset 0 1px 0 0 hsl(0 0% 100% / 0.03);
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+}

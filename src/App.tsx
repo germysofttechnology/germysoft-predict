@@ -1,0 +1,76 @@
+import { BrowserRouter, HashRouter, Route, Routes } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "sonner";
+import { ThemeProvider, useTheme } from "@/providers/ThemeProvider";
+import { AuthProvider } from "@/providers/AuthProvider";
+import { DataSourceProvider } from "@/providers/DataSourceProvider";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { RequireAuth, RequireRole } from "@/routes/guards";
+import { ALL_NAV_ITEMS } from "@/config/navigation";
+import { env } from "@/config/env";
+import Login from "@/pages/Login";
+import Dashboard from "@/pages/Dashboard";
+import MatchesToday from "@/pages/MatchesToday";
+import ModulePage from "@/pages/ModulePage";
+import NotFound from "@/pages/NotFound";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 60_000, retry: 1, refetchOnWindowFocus: false },
+  },
+});
+
+const Router = env.useHashRouter ? HashRouter : BrowserRouter;
+
+/** Pages déjà opérationnelles ; les autres affichent leur fiche de module. */
+const IMPLEMENTED: Record<string, () => JSX.Element> = {
+  "/matchs-du-jour": MatchesToday,
+};
+
+function ThemedToaster() {
+  const { theme } = useTheme();
+  return <Toaster theme={theme} position="bottom-right" richColors closeButton />;
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <DataSourceProvider>
+            <TooltipProvider>
+              <Router>
+                <Routes>
+                  <Route path="/connexion" element={<Login />} />
+                  <Route
+                    element={
+                      <RequireAuth>
+                        <AppLayout />
+                      </RequireAuth>
+                    }
+                  >
+                    <Route index element={<Dashboard />} />
+                    {ALL_NAV_ITEMS.filter((i) => i.path !== "/").map((item) => {
+                      const Page = IMPLEMENTED[item.path];
+                      const element = Page ? <Page /> : <ModulePage item={item} />;
+                      return (
+                        <Route
+                          key={item.path}
+                          path={item.path.slice(1)}
+                          element={item.roles ? <RequireRole roles={item.roles}>{element}</RequireRole> : element}
+                        />
+                      );
+                    })}
+                    <Route path="*" element={<NotFound />} />
+                  </Route>
+                </Routes>
+              </Router>
+              <ThemedToaster />
+            </TooltipProvider>
+          </DataSourceProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
+  );
+}

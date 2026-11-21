@@ -1,0 +1,46 @@
+# GermySoft-Predict
+
+**Analyser. Anticiper. Décider.**
+
+Plateforme d'intelligence artificielle et de prédiction sportive éditée par **GermySoft-Technology**.
+
+> Les probabilités affichées sont des estimations statistiques, jamais des certitudes. Parier comporte un risque de perte et aucun gain n'est garanti. GermySoft-Predict ne place aucun pari. Réservé aux personnes majeures.
+
+## État du projet
+
+| Phase | Contenu | État |
+| ----- | ------- | ---- |
+| 1 | Identité graphique, navigation, page de connexion, Dashboard | ✅ Livrée |
+| 2 | Supabase : authentification, rôles, schéma, RLS | ⏭️ Suivante |
+| 3 – 11 | Données sportives, moteur statistique, multi-IA, consensus, combinaisons, Value Bets, historique, administration, tests | Planifiées |
+
+Voir [docs/ROADMAP.md](docs/ROADMAP.md) et [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Démarrage
+
+```bash
+npm install
+cp .env.example .env.local   # facultatif en Phase 1
+npm run dev                  # http://localhost:8080
+```
+
+Sans configuration Supabase, la page de connexion affiche **« Configuration requise »** et propose un **mode démonstration** dont toutes les données sont fictives et signalées comme telles.
+
+| Commande | Rôle |
+| -------- | ---- |
+| `npm run dev` | Serveur de développement |
+| `npm run build` | Build de production (`dist/`) |
+| `npm run build:preview` | Build statique autonome (chemins relatifs + routage par hash) |
+| `npm test` | Tests unitaires du noyau statistique (Vitest) |
+| `npm run lint` / `npm run typecheck` | Qualité du code |
+
+## Pile technique
+
+React 18, TypeScript (strict), Vite 6, Tailwind CSS 3 (conventions shadcn/ui), Radix UI, Lucide, Recharts, TanStack Query, React Router 6, Supabase JS, police Geist embarquée.
+
+## Règles non négociables
+
+1. **Aucune clé secrète dans le frontend.** Clés OpenAI, Anthropic, DeepSeek, API-Football, Sportmonks, The Odds API, football-data.org : uniquement dans **Supabase Secrets**, utilisées par les Edge Functions.
+2. **Aucune donnée inventée.** Une statistique absente de la source reste absente ; un fournisseur non testé n'est jamais affiché « Connecté ».
+3. **Démo clairement identifiée.** Bandeau permanent, badges « Démo », équipes fictives.
+4. **Aucune promesse de gain**, aucun placement automatique de pari.

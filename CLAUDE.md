@@ -1,0 +1,27 @@
+# CLAUDE.md — GermySoft-Predict
+
+Instructions pour Claude Code sur ce dépôt.
+
+## Projet
+Plateforme SaaS d'analyse et de prédiction sportive (GermySoft-Technology). Interface en français.
+Pile : React 18 + TypeScript strict + Vite + Tailwind 3 (shadcn/ui) + TanStack Query + Supabase.
+
+## Commandes
+- `npm run dev` — développement (port 8080)
+- `npm test` — tests Vitest du noyau statistique
+- `npm run typecheck && npm run lint && npm run build` — à lancer avant chaque commit
+
+## Règles impératives
+1. Jamais de clé secrète (OpenAI, Anthropic, DeepSeek, API sportives) dans `src/` ou `.env` frontend : Supabase Secrets + Edge Functions uniquement.
+2. Jamais de statistique, résultat ou statut inventé. Donnée manquante = affichée comme manquante. Statut « connected » uniquement après un test réel horodaté.
+3. Les données de démonstration restent dans `src/services/demo/`, fictives et signalées (bandeau, badges).
+4. Toute nouvelle source passe par l'interface `DataSource` (`src/services/data/DataSource.ts`).
+5. Les fonctions mathématiques vont dans `src/lib/stats/` avec des tests.
+6. Pas de bouton sans action ; un module non prêt affiche sa fiche (`ModulePage`).
+7. Aucune formulation présentant un pari comme sûr ou gagnant.
+8. Développer phase par phase (docs/ROADMAP.md) sans casser l'existant.
+
+## Design
+- Sombre par défaut ; tokens dans `src/index.css` et `tailwind.config.ts`.
+- Motif central : barre 1X2 (`ProbabilityBar`). Couleurs modèles : GPT bleu, Claude orange, DeepSeek cyan, statistique ardoise.
+- Chiffres en `tabular-nums` (classe `tabular`), formats français (`src/lib/format.ts`).

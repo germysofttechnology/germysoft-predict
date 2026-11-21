@@ -1,0 +1,216 @@
+import {
+  BadgePercent,
+  Bell,
+  CalendarDays,
+  CreditCard,
+  FlaskConical,
+  Gauge,
+  History,
+  LayoutDashboard,
+  Layers,
+  ListOrdered,
+  Microscope,
+  Radio,
+  Scale,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
+import type { UserRole } from "@/types/domain";
+
+export interface NavItem {
+  path: string;
+  label: string;
+  icon: LucideIcon;
+  /** Phase de la feuille de route où le module devient opérationnel */
+  phase: number;
+  description: string;
+  /** Ce dont le module a besoin pour fonctionner avec des données réelles */
+  requires: string[];
+  roles?: UserRole[];
+}
+
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    label: "Analyse",
+    items: [
+      {
+        path: "/",
+        label: "Dashboard",
+        icon: LayoutDashboard,
+        phase: 1,
+        description: "Vue d'ensemble des matchs, prédictions, opportunités et santé des services.",
+        requires: [],
+      },
+      {
+        path: "/matchs-du-jour",
+        label: "Matchs du jour",
+        icon: CalendarDays,
+        phase: 1,
+        description: "Programme du jour avec probabilités estimées, cotes et qualité des données.",
+        requires: ["Fournisseur de données sportives (Phase 3)"],
+      },
+      {
+        path: "/matchs",
+        label: "Tous les matchs",
+        icon: ListOrdered,
+        phase: 3,
+        description: "Calendrier complet par sport, compétition et date, avec filtres avancés.",
+        requires: ["API-Football, Sportmonks ou football-data.org", "Synchronisation et cache Supabase"],
+      },
+      {
+        path: "/predictions",
+        label: "Prédictions IA",
+        icon: Sparkles,
+        phase: 5,
+        description: "Analyses structurées des agents GPT, Claude et DeepSeek, validées par schéma JSON strict.",
+        requires: ["Clés API dans Supabase Secrets", "GermySoft AI Orchestrator (Edge Function)"],
+      },
+      {
+        path: "/consensus",
+        label: "Consensus IA",
+        icon: Scale,
+        phase: 6,
+        description: "Tableau comparatif GPT, Claude, DeepSeek et modèle statistique : moyenne pondérée, médiane, écart et indice de désaccord.",
+        requires: ["Prédictions IA (Phase 5)", "Historique de calibration (Phase 9)"],
+      },
+      {
+        path: "/analyse",
+        label: "Analyse approfondie",
+        icon: Microscope,
+        phase: 4,
+        description: "Fiche détaillée d'un match : forme, confrontations, absences, scénarios et incertitudes.",
+        requires: ["Données sportives (Phase 3)", "Moteur statistique (Phase 4)"],
+      },
+    ],
+  },
+  {
+    label: "Outils",
+    items: [
+      {
+        path: "/combinaisons",
+        label: "Générateur de combinaisons",
+        icon: Layers,
+        phase: 7,
+        description: "Combinaisons de 2 à 7+ sélections en mode exhaustif ou optimisé, avec détection des événements corrélés.",
+        requires: ["Moteur statistique (Phase 4)", "Cotes (Phase 3)"],
+      },
+      {
+        path: "/value-bets",
+        label: "Value Bets",
+        icon: BadgePercent,
+        phase: 8,
+        description: "Comparaison des probabilités de marché sans marge avec les estimations GermySoft et calcul de l'EV.",
+        requires: ["The Odds API ou équivalent", "Moteur statistique (Phase 4)"],
+      },
+      {
+        path: "/simulateur",
+        label: "Simulateur",
+        icon: FlaskConical,
+        phase: 7,
+        description: "Simulations Monte-Carlo (10 000 à 100 000 tirages) et scénarios alternatifs, séparés des événements réels.",
+        requires: ["Moteur statistique (Phase 4)"],
+      },
+      {
+        path: "/live",
+        label: "Matchs en direct",
+        icon: Radio,
+        phase: 8,
+        description: "Score, chronomètre et événements en direct, avec probabilités horodatées.",
+        requires: ["Fournisseur de données live compatible"],
+      },
+    ],
+  },
+  {
+    label: "Suivi",
+    items: [
+      {
+        path: "/historique",
+        label: "Historique",
+        icon: History,
+        phase: 9,
+        description: "Prédictions enregistrées avant le coup d'envoi, non modifiables, avec résultat et Prediction Autopsy.",
+        requires: ["Base Supabase (Phase 2)", "Résultats officiels (Phase 3)"],
+      },
+      {
+        path: "/performance",
+        label: "Performance IA",
+        icon: Gauge,
+        phase: 9,
+        description: "Performance Lab : Brier, log loss, calibration, ROI, CLV, par championnat, marché et modèle.",
+        requires: ["Historique vérifié (Phase 9)"],
+      },
+      {
+        path: "/favoris",
+        label: "Favoris",
+        icon: Star,
+        phase: 2,
+        description: "Équipes, compétitions et combinaisons enregistrées.",
+        requires: ["Authentification Supabase (Phase 2)"],
+      },
+      {
+        path: "/notifications",
+        label: "Notifications",
+        icon: Bell,
+        phase: 8,
+        description: "Alertes de variation de cotes, analyses terminées et messages système.",
+        requires: ["Base Supabase (Phase 2)", "Cotes (Phase 3)"],
+      },
+    ],
+  },
+  {
+    label: "Compte",
+    items: [
+      {
+        path: "/abonnements",
+        label: "Abonnements",
+        icon: CreditCard,
+        phase: 10,
+        description: "Formules Free, Starter, Premium et Expert, avec quotas appliqués côté serveur.",
+        requires: ["Rôles et quotas (Phase 2)", "Prestataire de paiement (Phase 10)"],
+      },
+      {
+        path: "/profil",
+        label: "Mon profil",
+        icon: UserRound,
+        phase: 2,
+        description: "Informations personnelles, historique et outils de jeu responsable.",
+        requires: ["Authentification Supabase (Phase 2)"],
+      },
+      {
+        path: "/parametres",
+        label: "Paramètres",
+        icon: Settings,
+        phase: 2,
+        description: "Thème, langue, fuseau horaire, préférences de notifications.",
+        requires: ["Authentification Supabase (Phase 2)"],
+      },
+    ],
+  },
+  {
+    label: "Administration",
+    items: [
+      {
+        path: "/admin",
+        label: "Administration",
+        icon: ShieldCheck,
+        phase: 10,
+        description: "Utilisateurs, abonnements, fournisseurs IA et sportifs, quotas, marchés, championnats, journaux d'audit et santé des services.",
+        requires: ["Rôle administrateur vérifié côté serveur (Phase 2)"],
+        roles: ["admin"],
+      },
+    ],
+  },
+];
+
+export const ALL_NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
+
+export const findNavItem = (path: string) => ALL_NAV_ITEMS.find((i) => i.path === path);
