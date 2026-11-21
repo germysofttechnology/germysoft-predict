@@ -27,7 +27,13 @@ export function LogoMark({ className, title = "GermySoft-Predict" }: { className
       />
       <path d="M14.6 16.2c1.6-.1 3 .9 3.2 2.3M13.3 21.6c1.9-.6 3.7.3 4.2 2" stroke="#E6ECF5" strokeWidth="1.5" strokeLinecap="round" />
       <path d="M20 11v21" stroke={`url(#g-${id})`} strokeWidth="1.2" strokeDasharray="1.5 2" />
-      <polygon points="20.00,3.50 22.95,5.64 21.82,9.11 18.18,9.11 17.05,5.64" fill="#E6ECF5" stroke="#0B1220" strokeWidth="1.2" strokeLinejoin="round" />
+      <polygon
+        points="20.00,3.50 22.95,5.64 21.82,9.11 18.18,9.11 17.05,5.64"
+        fill="#E6ECF5"
+        stroke="#0B1220"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
       <rect x="21.6" y="22.6" width="2.4" height="4.4" rx="1" fill="#06B6D4" />
       <rect x="24.8" y="18.8" width="2.4" height="8.2" rx="1" fill="#2563EB" />
       <rect x="28" y="15.6" width="2.2" height="11.4" rx="1" fill="#16A34A" />

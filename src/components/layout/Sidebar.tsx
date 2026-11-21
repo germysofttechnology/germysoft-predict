@@ -7,7 +7,7 @@ import { SidebarNav } from "./SidebarNav";
 import { ROLE_LABELS } from "./roles";
 
 export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
-  const { session } = useAuth();
+  const { session, account } = useAuth();
   return (
     <aside
       className={cn(
@@ -28,8 +28,13 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
       <div className="border-t border-sidebar-border p-3">
         {!collapsed && session && (
           <div className="mb-2 rounded-lg border bg-panel px-3 py-2.5">
-            <p className="text-[12px] text-muted-foreground">{session.mode === "demo" ? "Session de démonstration" : "Formule actuelle"}</p>
-            <p className="mt-0.5 text-sm font-medium">{ROLE_LABELS[session.user.role]}</p>
+            <p className="text-[12px] text-muted-foreground">{session.mode === "demo" ? "Session de démonstration" : "Offre actuelle"}</p>
+            <p className="mt-0.5 text-sm font-medium">
+              {session.mode === "live" ? (account?.plan.name ?? "…") : ROLE_LABELS[session.user.role]}
+              {session.mode === "live" && session.user.role === "admin" && (
+                <span className="ml-2 text-[12px] font-normal text-primary">Administrateur</span>
+              )}
+            </p>
           </div>
         )}
         <button

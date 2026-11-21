@@ -131,7 +131,7 @@ export interface Match {
   dataQuality: DataQuality;
 }
 
-export type ProviderState = "connected" | "unavailable" | "error" | "missing_config" | "demo";
+export type ProviderState = "connected" | "unavailable" | "error" | "missing_config" | "disabled" | "demo";
 
 export interface ProviderStatus {
   id: ModelSource;

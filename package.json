@@ -1,7 +1,7 @@
 {
   "name": "germysoft-predict",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "GermySoft-Predict — Plateforme d'intelligence artificielle et de prédiction sportive. Analyser. Anticiper. Décider.",
   "type": "module",
   "scripts": {
@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc -b --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:db": "node supabase/tests/rls.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
@@ -33,6 +34,7 @@
     "tailwind-merge": "^3.7.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.17",
     "@eslint/js": "^9.39.5",
     "@types/node": "^22.20.5",
     "@types/react": "^18.3.31",

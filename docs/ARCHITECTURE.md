@@ -47,8 +47,21 @@
 
 Les probabilités de démo ne sont pas tirées au hasard : elles sont **calculées** par le modèle de Poisson à partir des forces des équipes fictives. Les cotes sont simulées avec une marge de 4,5 à 7,5 %, l'EV est calculée avec la formule officielle `EV = p × cote − 1`. Les valeurs « GPT / Claude / DeepSeek » de la démo sont des perturbations de l'estimation statistique, explicitement signalées : **aucune IA n'est appelée en démo**. Le backtest de démo calcule de vrais scores de Brier, mais sur des matchs simulés.
 
+## Base de données (Phase 2)
+
+| Domaine | Tables |
+| ------- | ------ |
+| Comptes | `profiles`, `user_roles`, `plans`, `subscriptions`, `usage_counters`, `responsible_gaming`, `audit_logs` |
+| Référentiel | `sports`, `markets`, `competitions`, `teams`, `matches`, `match_stats` |
+| Marché et analyses | `odds_snapshots`, `analysis_runs`, `model_estimates`, `predictions` |
+| Exploitation | `provider_status`, `sync_runs`, `favorites`, `notifications` |
+
+Fonctions appelables par le client (RPC) : `get_my_account`, `consume_quota`, `admin_set_plan`, `admin_set_staff_role` (ces deux dernières vérifient le rôle administrateur et journalisent). Fonctions internes (`private`) : `is_admin`, `plan_at_least`, `current_plan`, `is_self_excluded`, `_has_role`, `_plan_of`.
+
+Écritures sur le référentiel, les cotes, les analyses et les prédictions : réservées aux Edge Functions (`service_role`).
+
 ## Sécurité
 
-- Seules `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` sont exposées au navigateur.
-- Le contrôle de rôle côté interface (`RequireRole`) est un confort d'affichage ; la protection réelle repose sur RLS et la vérification du rôle dans chaque Edge Function (Phase 2).
+- Seules l'URL Supabase et la clé *publishable* sont exposées au navigateur (par conception : la sécurité repose sur RLS).
+- Le contrôle de rôle côté interface (`RequireRole`) est un confort d'affichage ; la protection réelle repose sur RLS, les droits par colonne et la vérification du rôle dans les fonctions SQL et Edge Functions.
 - Quotas par formule appliqués côté serveur.

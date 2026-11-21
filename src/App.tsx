@@ -13,6 +13,14 @@ import Login from "@/pages/Login";
 import Dashboard from "@/pages/Dashboard";
 import MatchesToday from "@/pages/MatchesToday";
 import ModulePage from "@/pages/ModulePage";
+import Signup from "@/pages/Signup";
+import ResetPassword from "@/pages/ResetPassword";
+import Profile from "@/pages/Profile";
+import Settings from "@/pages/Settings";
+import Favorites from "@/pages/Favorites";
+import Subscriptions from "@/pages/Subscriptions";
+import NotificationsPage from "@/pages/Notifications";
+import Admin from "@/pages/Admin";
 import NotFound from "@/pages/NotFound";
 
 const queryClient = new QueryClient({
@@ -24,8 +32,14 @@ const queryClient = new QueryClient({
 const Router = env.useHashRouter ? HashRouter : BrowserRouter;
 
 /** Pages déjà opérationnelles ; les autres affichent leur fiche de module. */
-const IMPLEMENTED: Record<string, () => JSX.Element> = {
+const IMPLEMENTED: Record<string, () => JSX.Element | null> = {
   "/matchs-du-jour": MatchesToday,
+  "/favoris": Favorites,
+  "/notifications": NotificationsPage,
+  "/abonnements": Subscriptions,
+  "/profil": Profile,
+  "/parametres": Settings,
+  "/admin": Admin,
 };
 
 function ThemedToaster() {
@@ -43,6 +57,8 @@ export default function App() {
               <Router>
                 <Routes>
                   <Route path="/connexion" element={<Login />} />
+                  <Route path="/inscription" element={<Signup />} />
+                  <Route path="/reinitialisation" element={<ResetPassword />} />
                   <Route
                     element={
                       <RequireAuth>

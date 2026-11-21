@@ -1,0 +1,754 @@
+/**
+ * Types générés depuis le projet Supabase GermySoftPredict (schéma public).
+ * Régénérer après chaque migration : `npx supabase gen types typescript --project-id ndedvbemwwksrzvdsqzy`
+ */
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+export type Database = {
+  __InternalSupabase: {
+    PostgrestVersion: "14.18";
+  };
+  public: {
+    Tables: {
+      analysis_runs: {
+        Row: {
+          created_at: string;
+          engine_version: string | null;
+          error: string | null;
+          finished_at: string | null;
+          id: string;
+          match_id: string;
+          requested_by: string | null;
+          started_at: string | null;
+          status: string;
+        };
+        Insert: {
+          created_at?: string;
+          engine_version?: string | null;
+          error?: string | null;
+          finished_at?: string | null;
+          id?: string;
+          match_id: string;
+          requested_by?: string | null;
+          started_at?: string | null;
+          status?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["analysis_runs"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "analysis_runs_match_id_fkey";
+            columns: ["match_id"];
+            isOneToOne: false;
+            referencedRelation: "matches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      audit_logs: {
+        Row: {
+          action: string;
+          actor_id: string | null;
+          created_at: string;
+          details: Json;
+          entity_id: string | null;
+          entity_type: string | null;
+          id: number;
+        };
+        Insert: {
+          action: string;
+          actor_id?: string | null;
+          created_at?: string;
+          details?: Json;
+          entity_id?: string | null;
+          entity_type?: string | null;
+          id?: never;
+        };
+        Update: Partial<Database["public"]["Tables"]["audit_logs"]["Insert"]>;
+        Relationships: [];
+      };
+      competitions: {
+        Row: {
+          active: boolean;
+          code: string;
+          country: string | null;
+          created_at: string;
+          id: string;
+          kind: string;
+          name: string;
+          priority: number;
+          provider_refs: Json;
+          sport_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          active?: boolean;
+          code: string;
+          country?: string | null;
+          created_at?: string;
+          id?: string;
+          kind: string;
+          name: string;
+          priority?: number;
+          provider_refs?: Json;
+          sport_id: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["competitions"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "competitions_sport_id_fkey";
+            columns: ["sport_id"];
+            isOneToOne: false;
+            referencedRelation: "sports";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      favorites: {
+        Row: {
+          created_at: string;
+          entity_id: string;
+          entity_type: string;
+          id: string;
+          label: string | null;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          entity_id: string;
+          entity_type: string;
+          id?: string;
+          label?: string | null;
+          user_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["favorites"]["Insert"]>;
+        Relationships: [];
+      };
+      markets: {
+        Row: {
+          active: boolean;
+          category: string;
+          code: string;
+          name: string;
+          selections: string[];
+          sort_order: number;
+          sport_id: string;
+        };
+        Insert: {
+          active?: boolean;
+          category: string;
+          code: string;
+          name: string;
+          selections: string[];
+          sort_order?: number;
+          sport_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["markets"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "markets_sport_id_fkey";
+            columns: ["sport_id"];
+            isOneToOne: false;
+            referencedRelation: "sports";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      match_stats: {
+        Row: {
+          fetched_at: string;
+          match_id: string;
+          source: string;
+          stats: Json;
+        };
+        Insert: {
+          fetched_at?: string;
+          match_id: string;
+          source: string;
+          stats: Json;
+        };
+        Update: Partial<Database["public"]["Tables"]["match_stats"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "match_stats_match_id_fkey";
+            columns: ["match_id"];
+            isOneToOne: true;
+            referencedRelation: "matches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      matches: {
+        Row: {
+          away_score: number | null;
+          away_team_id: string;
+          competition_id: string;
+          created_at: string;
+          data_quality: Json;
+          home_score: number | null;
+          home_team_id: string;
+          ht_away_score: number | null;
+          ht_home_score: number | null;
+          id: string;
+          kickoff_at: string;
+          last_synced_at: string | null;
+          provider_refs: Json;
+          round: string | null;
+          season: string | null;
+          sport_id: string;
+          status: Database["public"]["Enums"]["match_status"];
+          updated_at: string;
+          venue: string | null;
+        };
+        Insert: {
+          away_score?: number | null;
+          away_team_id: string;
+          competition_id: string;
+          created_at?: string;
+          data_quality?: Json;
+          home_score?: number | null;
+          home_team_id: string;
+          ht_away_score?: number | null;
+          ht_home_score?: number | null;
+          id?: string;
+          kickoff_at: string;
+          last_synced_at?: string | null;
+          provider_refs?: Json;
+          round?: string | null;
+          season?: string | null;
+          sport_id: string;
+          status?: Database["public"]["Enums"]["match_status"];
+          updated_at?: string;
+          venue?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["matches"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "matches_away_team_id_fkey";
+            columns: ["away_team_id"];
+            isOneToOne: false;
+            referencedRelation: "teams";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "matches_competition_id_fkey";
+            columns: ["competition_id"];
+            isOneToOne: false;
+            referencedRelation: "competitions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "matches_home_team_id_fkey";
+            columns: ["home_team_id"];
+            isOneToOne: false;
+            referencedRelation: "teams";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "matches_sport_id_fkey";
+            columns: ["sport_id"];
+            isOneToOne: false;
+            referencedRelation: "sports";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      model_estimates: {
+        Row: {
+          analysis_run_id: string;
+          analyzed_at: string;
+          cost_usd: number | null;
+          data_used: Json;
+          favorable_factors: Json;
+          id: string;
+          justification: string | null;
+          latency_ms: number | null;
+          market: string;
+          match_id: string;
+          model: string;
+          model_version: string | null;
+          probability: number;
+          selection: string;
+          source: string;
+          uncertainties: Json;
+          unfavorable_factors: Json;
+        };
+        Insert: {
+          analysis_run_id: string;
+          analyzed_at?: string;
+          cost_usd?: number | null;
+          data_used?: Json;
+          favorable_factors?: Json;
+          id?: string;
+          justification?: string | null;
+          latency_ms?: number | null;
+          market: string;
+          match_id: string;
+          model: string;
+          model_version?: string | null;
+          probability: number;
+          selection: string;
+          source: string;
+          uncertainties?: Json;
+          unfavorable_factors?: Json;
+        };
+        Update: Partial<Database["public"]["Tables"]["model_estimates"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "model_estimates_analysis_run_id_fkey";
+            columns: ["analysis_run_id"];
+            isOneToOne: false;
+            referencedRelation: "analysis_runs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "model_estimates_market_fkey";
+            columns: ["market"];
+            isOneToOne: false;
+            referencedRelation: "markets";
+            referencedColumns: ["code"];
+          },
+          {
+            foreignKeyName: "model_estimates_match_id_fkey";
+            columns: ["match_id"];
+            isOneToOne: false;
+            referencedRelation: "matches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      notifications: {
+        Row: {
+          body: string;
+          created_at: string;
+          id: string;
+          kind: Database["public"]["Enums"]["notification_kind"];
+          link: string | null;
+          read_at: string | null;
+          title: string;
+          user_id: string;
+        };
+        Insert: {
+          body?: string;
+          created_at?: string;
+          id?: string;
+          kind: Database["public"]["Enums"]["notification_kind"];
+          link?: string | null;
+          read_at?: string | null;
+          title: string;
+          user_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["notifications"]["Insert"]>;
+        Relationships: [];
+      };
+      odds_snapshots: {
+        Row: {
+          bookmaker: string;
+          id: number;
+          is_closing: boolean;
+          is_opening: boolean;
+          line: number | null;
+          market: string;
+          match_id: string;
+          observed_at: string;
+          odds: number;
+          selection: string;
+          source: string;
+        };
+        Insert: {
+          bookmaker: string;
+          id?: never;
+          is_closing?: boolean;
+          is_opening?: boolean;
+          line?: number | null;
+          market: string;
+          match_id: string;
+          observed_at: string;
+          odds: number;
+          selection: string;
+          source: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["odds_snapshots"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "odds_snapshots_market_fkey";
+            columns: ["market"];
+            isOneToOne: false;
+            referencedRelation: "markets";
+            referencedColumns: ["code"];
+          },
+          {
+            foreignKeyName: "odds_snapshots_match_id_fkey";
+            columns: ["match_id"];
+            isOneToOne: false;
+            referencedRelation: "matches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      plans: {
+        Row: {
+          active: boolean;
+          description: string;
+          features: Json;
+          id: Database["public"]["Enums"]["plan_tier"];
+          monthly_price_xof: number | null;
+          name: string;
+          quotas: Json;
+          rank: number;
+          updated_at: string;
+        };
+        Insert: {
+          active?: boolean;
+          description: string;
+          features?: Json;
+          id: Database["public"]["Enums"]["plan_tier"];
+          monthly_price_xof?: number | null;
+          name: string;
+          quotas: Json;
+          rank: number;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["plans"]["Insert"]>;
+        Relationships: [];
+      };
+      predictions: {
+        Row: {
+          analysis_run_id: string | null;
+          bookmaker: string | null;
+          closing_odds: number | null;
+          consensus: Json;
+          created_at: string;
+          data_quality_score: number | null;
+          engine_version: string;
+          expected_value: number | null;
+          id: string;
+          inputs_snapshot: Json;
+          market: string;
+          market_probability: number | null;
+          match_id: string;
+          models_used: string[];
+          odds_observed: number | null;
+          probability: number;
+          selection: string;
+          settled_at: string | null;
+          settlement_note: string | null;
+          status: Database["public"]["Enums"]["prediction_status"];
+        };
+        Insert: {
+          analysis_run_id?: string | null;
+          bookmaker?: string | null;
+          closing_odds?: number | null;
+          consensus?: Json;
+          created_at?: string;
+          data_quality_score?: number | null;
+          engine_version: string;
+          expected_value?: number | null;
+          id?: string;
+          inputs_snapshot?: Json;
+          market: string;
+          market_probability?: number | null;
+          match_id: string;
+          models_used: string[];
+          odds_observed?: number | null;
+          probability: number;
+          selection: string;
+          settled_at?: string | null;
+          settlement_note?: string | null;
+          status?: Database["public"]["Enums"]["prediction_status"];
+        };
+        Update: Partial<Database["public"]["Tables"]["predictions"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "predictions_analysis_run_id_fkey";
+            columns: ["analysis_run_id"];
+            isOneToOne: false;
+            referencedRelation: "analysis_runs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "predictions_market_fkey";
+            columns: ["market"];
+            isOneToOne: false;
+            referencedRelation: "markets";
+            referencedColumns: ["code"];
+          },
+          {
+            foreignKeyName: "predictions_match_id_fkey";
+            columns: ["match_id"];
+            isOneToOne: false;
+            referencedRelation: "matches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      profiles: {
+        Row: {
+          age_confirmed_at: string | null;
+          country: string | null;
+          created_at: string;
+          display_name: string | null;
+          email: string | null;
+          id: string;
+          locale: string;
+          notification_prefs: Json;
+          terms_accepted_at: string | null;
+          timezone: string;
+          updated_at: string;
+        };
+        Insert: {
+          age_confirmed_at?: string | null;
+          country?: string | null;
+          created_at?: string;
+          display_name?: string | null;
+          email?: string | null;
+          id: string;
+          locale?: string;
+          notification_prefs?: Json;
+          terms_accepted_at?: string | null;
+          timezone?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["profiles"]["Insert"]>;
+        Relationships: [];
+      };
+      provider_status: {
+        Row: {
+          enabled: boolean;
+          id: string;
+          kind: string;
+          last_checked_at: string | null;
+          last_error: string | null;
+          last_latency_ms: number | null;
+          message: string | null;
+          model: string | null;
+          name: string;
+          role: string;
+          settings: Json;
+          state: Database["public"]["Enums"]["provider_state"];
+          updated_at: string;
+        };
+        Insert: {
+          enabled?: boolean;
+          id: string;
+          kind: string;
+          last_checked_at?: string | null;
+          last_error?: string | null;
+          last_latency_ms?: number | null;
+          message?: string | null;
+          model?: string | null;
+          name: string;
+          role: string;
+          settings?: Json;
+          state?: Database["public"]["Enums"]["provider_state"];
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["provider_status"]["Insert"]>;
+        Relationships: [];
+      };
+      responsible_gaming: {
+        Row: {
+          daily_session_limit_minutes: number | null;
+          reality_check_minutes: number | null;
+          self_excluded_until: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          daily_session_limit_minutes?: number | null;
+          reality_check_minutes?: number | null;
+          self_excluded_until?: string | null;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["responsible_gaming"]["Insert"]>;
+        Relationships: [];
+      };
+      sports: {
+        Row: {
+          active: boolean;
+          id: string;
+          name: string;
+          sort_order: number;
+        };
+        Insert: {
+          active?: boolean;
+          id: string;
+          name: string;
+          sort_order?: number;
+        };
+        Update: Partial<Database["public"]["Tables"]["sports"]["Insert"]>;
+        Relationships: [];
+      };
+      subscriptions: {
+        Row: {
+          created_at: string;
+          current_period_end: string | null;
+          current_period_start: string;
+          id: string;
+          plan_id: Database["public"]["Enums"]["plan_tier"];
+          provider: string | null;
+          provider_ref: string | null;
+          status: Database["public"]["Enums"]["subscription_status"];
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          current_period_end?: string | null;
+          current_period_start?: string;
+          id?: string;
+          plan_id: Database["public"]["Enums"]["plan_tier"];
+          provider?: string | null;
+          provider_ref?: string | null;
+          status?: Database["public"]["Enums"]["subscription_status"];
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["subscriptions"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "subscriptions_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: false;
+            referencedRelation: "plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      sync_runs: {
+        Row: {
+          error: string | null;
+          finished_at: string | null;
+          id: number;
+          items_processed: number;
+          job: string;
+          provider_id: string;
+          started_at: string;
+          status: string;
+        };
+        Insert: {
+          error?: string | null;
+          finished_at?: string | null;
+          id?: never;
+          items_processed?: number;
+          job: string;
+          provider_id: string;
+          started_at?: string;
+          status: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["sync_runs"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "sync_runs_provider_id_fkey";
+            columns: ["provider_id"];
+            isOneToOne: false;
+            referencedRelation: "provider_status";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      teams: {
+        Row: {
+          country: string | null;
+          created_at: string;
+          id: string;
+          logo_url: string | null;
+          name: string;
+          provider_refs: Json;
+          short_name: string | null;
+          sport_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          country?: string | null;
+          created_at?: string;
+          id?: string;
+          logo_url?: string | null;
+          name: string;
+          provider_refs?: Json;
+          short_name?: string | null;
+          sport_id: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["teams"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "teams_sport_id_fkey";
+            columns: ["sport_id"];
+            isOneToOne: false;
+            referencedRelation: "sports";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      usage_counters: {
+        Row: {
+          metric: string;
+          period_start: string;
+          used: number;
+          user_id: string;
+        };
+        Insert: {
+          metric: string;
+          period_start: string;
+          used?: number;
+          user_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["usage_counters"]["Insert"]>;
+        Relationships: [];
+      };
+      user_roles: {
+        Row: {
+          granted_at: string;
+          granted_by: string | null;
+          role: Database["public"]["Enums"]["staff_role"];
+          user_id: string;
+        };
+        Insert: {
+          granted_at?: string;
+          granted_by?: string | null;
+          role: Database["public"]["Enums"]["staff_role"];
+          user_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["user_roles"]["Insert"]>;
+        Relationships: [];
+      };
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      admin_set_plan: {
+        Args: { _period_end?: string; _plan: Database["public"]["Enums"]["plan_tier"]; _target: string };
+        Returns: undefined;
+      };
+      admin_set_staff_role: {
+        Args: { _grant: boolean; _role: Database["public"]["Enums"]["staff_role"]; _target: string };
+        Returns: undefined;
+      };
+      consume_quota: {
+        Args: { _amount?: number; _metric: string };
+        Returns: Json;
+      };
+      get_my_account: { Args: never; Returns: Json };
+    };
+    Enums: {
+      match_status: "scheduled" | "live" | "finished" | "postponed" | "cancelled" | "abandoned";
+      notification_kind: "odds" | "analysis" | "system" | "account";
+      plan_tier: "free" | "starter" | "premium" | "expert";
+      prediction_status: "pending" | "won" | "lost" | "void" | "unsettled";
+      provider_state: "connected" | "unavailable" | "error" | "missing_config" | "disabled";
+      staff_role: "admin" | "support";
+      subscription_status: "active" | "trialing" | "past_due" | "canceled" | "expired";
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
+};
+
+type PublicSchema = Database["public"];
+export type Tables<T extends keyof PublicSchema["Tables"]> = PublicSchema["Tables"][T]["Row"];
+export type TablesInsert<T extends keyof PublicSchema["Tables"]> = PublicSchema["Tables"][T]["Insert"];
+export type Enums<T extends keyof PublicSchema["Enums"]> = PublicSchema["Enums"][T];

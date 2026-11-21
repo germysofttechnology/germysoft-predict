@@ -9,10 +9,16 @@
 - Matchs du jour opérationnel ; autres modules : fiche honnête (dépendances + phase).
 - Noyau statistique testé (14 tests).
 
-## ⏭️ Phase 2 — Supabase
-- Projet Supabase, schéma : `profiles`, `roles`, `subscriptions`, `sports`, `competitions`, `teams`, `matches`, `odds_snapshots`, `predictions` (immuable), `model_estimates`, `analysis_runs`, `provider_status`, `favorites`, `notifications`, `audit_logs`, `responsible_gaming_limits`.
-- RLS sur toutes les tables, rôles Visiteur → Administrateur, quotas côté serveur.
-- Inscription, connexion, réinitialisation du mot de passe, profil, favoris.
+## ✅ Phase 2 — Supabase
+- Projet `GermySoftPredict` (eu-west-1), 5 migrations versionnées dans `supabase/migrations/`.
+- 21 tables, RLS partout, fonctions d'autorisation dans un schéma `private` non exposé.
+- Rôles : Visiteur (non connecté), Free, Starter, Premium, Expert (offres) + Administrateur (rôle séparé, non auto-attribuable).
+- Quotas journaliers appliqués côté serveur (`consume_quota`), plafond de favoris par trigger.
+- Prédictions immuables : enregistrement avant le coup d'envoi uniquement, champs figés, règlement unique, suppression interdite.
+- Statut fournisseur « connecté » impossible sans test horodaté ; aucune clé secrète stockable en base.
+- Jeu responsable : rappels de temps, limite quotidienne, auto-exclusion irréversible jusqu'à son terme.
+- Frontend : inscription (18+, conditions), connexion, mot de passe oublié, profil, paramètres, favoris, offres et consommation, notifications, administration (utilisateurs, offres, rôles, santé des services, audit).
+- Tests : 62 tests SQL/RLS + 22 vérifications navigateur.
 
 ## Phases 3 → 11
 3. Fournisseurs sportifs (adaptateurs API-Football, Sportmonks, football-data.org, The Odds API), synchronisation, cache, horodatage.

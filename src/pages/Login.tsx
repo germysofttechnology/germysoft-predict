@@ -1,6 +1,6 @@
 import { Eye, EyeOff, FlaskConical, KeyRound, LoaderCircle, Plug, ShieldCheck } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { env } from "@/config/env";
 import { brand } from "@/config/brand";
 import { useAuth } from "@/providers/AuthProvider";
-import { supabase } from "@/services/supabase/client";
 import { DEMO_LEAGUES } from "@/services/demo/catalog";
 import { footballMarkets } from "@/lib/stats/poisson";
 import { cn } from "@/lib/utils";
@@ -50,7 +49,7 @@ function ProbabilityRibbon() {
 }
 
 export default function Login() {
-  const { session, signIn, enterDemo } = useAuth();
+  const { session, signIn, enterDemo, requestPasswordReset, passwordRecovery } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? "/";
@@ -61,6 +60,7 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  if (passwordRecovery) return <Navigate to="/reinitialisation" replace />;
   if (session) return <Navigate to={from} replace />;
 
   const configured = env.isSupabaseConfigured;
@@ -80,14 +80,14 @@ export default function Login() {
   };
 
   const onResetPassword = async () => {
-    if (!supabase) return;
+    setError(null);
     if (!email) {
       setError("Saisissez d'abord votre adresse e-mail pour recevoir le lien de réinitialisation.");
       return;
     }
-    const { error: err } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/connexion` });
-    if (err) setError(err.message);
-    else toast.success("Lien de réinitialisation envoyé", { description: `Consultez la boîte de réception de ${email}.` });
+    const { error: err } = await requestPasswordReset(email);
+    if (err) setError(err);
+    else toast.success("Lien de réinitialisation envoyé", { description: `Si un compte existe pour ${email}, un e-mail vient de partir.` });
   };
 
   return (
@@ -135,8 +135,9 @@ export default function Login() {
               <div>
                 <p className="font-medium">Configuration requise</p>
                 <p className="mt-0.5 text-muted-foreground">
-                  L'authentification Supabase n'est pas encore branchée sur ce déploiement. Renseignez VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY
-                  (Phase 2).
+                  {env.isPreview
+                    ? "Cet aperçu est hébergé dans un environnement isolé, sans accès au serveur d'authentification. Utilisez la démo ci-dessous."
+                    : "L'authentification Supabase n'est pas branchée sur ce déploiement. Renseignez VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY."}
                 </p>
               </div>
             </div>
@@ -204,6 +205,15 @@ export default function Login() {
               {submitting ? "Connexion…" : "Se connecter"}
             </Button>
           </form>
+
+          {configured && (
+            <p className="mt-5 text-center text-sm text-muted-foreground">
+              Pas encore de compte ?{" "}
+              <Link to="/inscription" className="font-medium text-primary underline-offset-4 hover:underline">
+                Créer un compte
+              </Link>
+            </p>
+          )}
 
           {env.demoEnabled && (
             <>

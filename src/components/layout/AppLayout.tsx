@@ -9,6 +9,7 @@ import { env } from "@/config/env";
 import { Sidebar } from "./Sidebar";
 import { SidebarNav } from "./SidebarNav";
 import { Topbar } from "./Topbar";
+import { UsageReminder } from "./ResponsibleGate";
 
 function DemoBanner() {
   const { session, signOut } = useAuth();
@@ -98,6 +99,7 @@ export function AppLayout() {
         </main>
         <ResponsibleFooter />
       </div>
+      <UsageReminder />
     </div>
   );
 }

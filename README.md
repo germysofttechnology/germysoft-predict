@@ -11,8 +11,9 @@ Plateforme d'intelligence artificielle et de prédiction sportive éditée par *
 | Phase | Contenu | État |
 | ----- | ------- | ---- |
 | 1 | Identité graphique, navigation, page de connexion, Dashboard | ✅ Livrée |
-| 2 | Supabase : authentification, rôles, schéma, RLS | ⏭️ Suivante |
-| 3 – 11 | Données sportives, moteur statistique, multi-IA, consensus, combinaisons, Value Bets, historique, administration, tests | Planifiées |
+| 2 | Supabase : authentification, rôles, offres et quotas, schéma, RLS, jeu responsable | ✅ Livrée |
+| 3 | Fournisseurs de données sportives | ⏭️ Suivante |
+| 4 – 11 | Moteur statistique, multi-IA, consensus, combinaisons, Value Bets, historique, administration complète, tests | Planifiées |
 
 Voir [docs/ROADMAP.md](docs/ROADMAP.md) et [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -24,7 +25,7 @@ cp .env.example .env.local   # facultatif en Phase 1
 npm run dev                  # http://localhost:8080
 ```
 
-Sans configuration Supabase, la page de connexion affiche **« Configuration requise »** et propose un **mode démonstration** dont toutes les données sont fictives et signalées comme telles.
+L'application se connecte au projet Supabase **GermySoftPredict** (URL et clé *publishable* publiques dans `src/config/supabase.public.ts`, remplaçables par `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`). Un **mode démonstration** reste disponible : toutes ses données sont fictives et signalées comme telles.
 
 | Commande | Rôle |
 | -------- | ---- |
@@ -32,6 +33,7 @@ Sans configuration Supabase, la page de connexion affiche **« Configuration req
 | `npm run build` | Build de production (`dist/`) |
 | `npm run build:preview` | Build statique autonome (chemins relatifs + routage par hash) |
 | `npm test` | Tests unitaires du noyau statistique (Vitest) |
+| `npm run test:db` | 62 tests du schéma SQL et des politiques RLS (Postgres embarqué) |
 | `npm run lint` / `npm run typecheck` | Qualité du code |
 
 ## Pile technique

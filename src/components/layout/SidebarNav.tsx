@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { NAV_GROUPS } from "@/config/navigation";
+import { CURRENT_PHASE } from "@/config/roadmap";
 import { useAuth } from "@/providers/AuthProvider";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -40,7 +41,7 @@ export function SidebarNav({ collapsed = false, onNavigate }: { collapsed?: bool
                         {isActive && <span className="absolute -left-3 top-1.5 h-6 w-[3px] rounded-r-full bg-primary" aria-hidden />}
                         <item.icon className={cn("size-[18px] shrink-0", isActive && "text-primary")} strokeWidth={isActive ? 2.2 : 1.8} />
                         {!collapsed && <span className="truncate">{item.label}</span>}
-                        {!collapsed && item.phase > 1 && (
+                        {!collapsed && item.phase > CURRENT_PHASE && (
                           <span
                             className="ml-auto text-[10px] tabular text-muted-foreground/50"
                             title={`Module opérationnel à partir de la phase ${item.phase}`}

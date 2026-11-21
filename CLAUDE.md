@@ -9,6 +9,7 @@ Pile : React 18 + TypeScript strict + Vite + Tailwind 3 (shadcn/ui) + TanStack Q
 ## Commandes
 - `npm run dev` — développement (port 8080)
 - `npm test` — tests Vitest du noyau statistique
+- `npm run test:db` — tests du schéma SQL et des RLS (à lancer après toute migration)
 - `npm run typecheck && npm run lint && npm run build` — à lancer avant chaque commit
 
 ## Règles impératives
@@ -20,6 +21,8 @@ Pile : React 18 + TypeScript strict + Vite + Tailwind 3 (shadcn/ui) + TanStack Q
 6. Pas de bouton sans action ; un module non prêt affiche sa fiche (`ModulePage`).
 7. Aucune formulation présentant un pari comme sûr ou gagnant.
 8. Développer phase par phase (docs/ROADMAP.md) sans casser l'existant.
+9. Toute modification de schéma passe par une nouvelle migration dans `supabase/migrations/` (ne jamais réécrire une migration appliquée), avec RLS et tests dans `supabase/tests/`.
+10. Fonctions d'autorisation internes : schéma `private`. Seules les fonctions prévues pour le client restent dans `public`.
 
 ## Design
 - Sombre par défaut ; tokens dans `src/index.css` et `tailwind.config.ts`.

@@ -5,9 +5,11 @@ import { useAuth } from "@/providers/AuthProvider";
 import type { UserRole } from "@/types/domain";
 import { EmptyState } from "@/components/common/states";
 import { LogoMark } from "@/components/brand/Logo";
+import { SelfExcludedScreen } from "@/components/layout/ResponsibleGate";
+import { isSelfExcluded } from "@/services/account";
 
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { session, loading } = useAuth();
+  const { session, account, loading } = useAuth();
   const location = useLocation();
   if (loading) {
     return (
@@ -20,6 +22,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     );
   }
   if (!session) return <Navigate to="/connexion" replace state={{ from: location.pathname }} />;
+  const excludedUntil = session.mode === "live" ? isSelfExcluded(account) : null;
+  if (excludedUntil) return <SelfExcludedScreen until={excludedUntil} />;
   return <>{children}</>;
 }
 
