@@ -14,8 +14,8 @@
 │   • sports-sync       ← API-Football / Sportmonks / football-data.org       │
 │   • odds-sync         ← The Odds API                                        │
 │   • stats-engine      moteur statistique (déployé, voir ci-dessous)         │
-│   • ai-orchestrator   OpenAI Responses · Anthropic Messages · DeepSeek      │
-│   • ai-health         tests de connexion réels → statut des fournisseurs    │
+│   • ai-orchestrator   OpenAI · Claude · DeepSeek (déployé) + tests de       │
+│                       connexion réels → statut des fournisseurs             │
 │   • settle-predictions  règlement après résultats officiels                 │
 │  pg_cron / files d'attente : traitements lourds asynchrones                 │
 └─────────────────────────────────────────────────────────────────────────────┘
@@ -27,6 +27,7 @@
 | ------- | ---- |
 | `config/` | Variables publiques (`env.ts`), navigation (18 menus), feuille de route, marque |
 | `types/domain.ts` | Modèle de domaine multi-sports (matchs, qualité des données, estimations, consensus, cotes, statuts) |
+| `types/ai.ts` | Analyses des IA (contenu validé, réussite / échec par fournisseur, résultat d'une demande) |
 | `lib/stats/` | Outils mathématiques de l'interface : cotes (marge, sans marge, EV), Brier/log loss, consensus, RNG déterministe |
 | `@engine` → `supabase/functions/_shared/engine/` | Moteur statistique pur, partagé entre l'Edge Function et le navigateur (démo) |
 | `services/data/` | Contrat `DataSource` + implémentations démo et live ; garde-fou `enforceHonestStatus` |
@@ -34,7 +35,7 @@
 | `services/supabase/` | Client public (null si non configuré) |
 | `providers/` | Thème, authentification (Supabase ou démo), source de données |
 | `components/` | `ui/` (primitives), `brand/` (logo, barre 1X2), `layout/`, `dashboard/`, `match/`, `common/` |
-| `pages/` | Connexion, Dashboard, Matchs du jour, Tous les matchs, Analyse approfondie, compte, administration, fiches modules, 404 |
+| `pages/` | Connexion, Dashboard, Matchs du jour, Tous les matchs, Prédictions IA, Analyse approfondie, compte, administration, fiches modules, 404 |
 
 ## Principes
 
@@ -91,8 +92,30 @@ Extensibilité : un modèle entraîné ailleurs s'ajoute au registre `engine_mod
 
 Stockage : `engine_runs` (qualité, validation, paramètres), `engine_outputs` (sortie complète par rencontre, vue `latest_engine_outputs`), `model_estimates` (1X2 de chaque sous-modèle) et `predictions` immuables (nouveau jeu seulement si le 1X2 bouge d'au moins 2 points).
 
+## GermySoft AI Orchestrator (Phase 5)
+
+```
+Utilisateur Starter+ ─► ai-orchestrator (JWT) ─► ai_begin_analysis : cache · verrou · quota
+                                              ─► ai_match_context : données en base uniquement
+                                              ─► OpenAI ∥ Claude ∥ DeepSeek (délai, 1 nouvelle tentative)
+                                              ─► validateAnalysis : schéma strict + contrôles métier
+                                              ─► ai_finish_analysis : ai_outputs · model_estimates · ai_calls
+                                                 état des fournisseurs · quota rendu si tout échoue
+```
+
+| Élément | Rôle |
+| ------- | ---- |
+| `lib/schema.ts` | Schéma JSON commun (compatible sorties strictes OpenAI et Anthropic), validation : somme 1X2, plafond 95 %, facteurs, synthèse, formulations de certitude interdites |
+| `lib/prompt.ts` | Consignes (n'utiliser que le contexte, lister ce qui manque, justifier tout écart au moteur), version `PROMPT_VERSION` |
+| `lib/providers.ts` | Adaptateurs Responses API, Messages API, chat/completions DeepSeek ; erreurs typées ; test de connexion par liste des modèles |
+| `lib/orchestrate.ts` | Exécution parallèle, budget de temps, nouvelle tentative ciblée, coût calculé depuis les tarifs saisis |
+| `lib/context.ts` | Mise en forme du contexte, synthèse des cotes sans marge, rubriques indisponibles, messages d'erreur destinés aux utilisateurs |
+
+Les IA ne fournissent qu'une estimation parmi d'autres : aucune prédiction (`predictions`) n'est créée à partir d'elles avant le consensus (Phase 6).
+
 ## Sécurité
 
 - Seules l'URL Supabase et la clé *publishable* sont exposées au navigateur (par conception : la sécurité repose sur RLS).
 - Le contrôle de rôle côté interface (`RequireRole`) est un confort d'affichage ; la protection réelle repose sur RLS, les droits par colonne et la vérification du rôle dans les fonctions SQL et Edge Functions.
 - Quotas par formule appliqués côté serveur.
+- Clés des IA lues uniquement par `ai-orchestrator` dans Supabase Secrets, jamais renvoyées ni journalisées ; l'identité du demandeur d'une analyse n'est pas lisible par les autres utilisateurs (droit de colonne retiré sur `analysis_runs.requested_by`).

@@ -3,7 +3,7 @@ import type { ProviderStatus } from "@/types/domain";
 /**
  * Statut des fournisseurs IA.
  * Règle : l'état « connected » n'est JAMAIS déduit — il ne peut provenir
- * que d'un test réel exécuté côté serveur (Edge Function « ai-health », Phase 5)
+ * que d'un test réel exécuté côté serveur (Edge Function « ai-orchestrator », tâche health)
  * et enregistré avec son horodatage.
  */
 export const AI_PROVIDERS_NOT_CONFIGURED: ProviderStatus[] = [

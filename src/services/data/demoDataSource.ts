@@ -1,4 +1,6 @@
 import { generateDemoDay, type DemoDay } from "@/services/demo/generator";
+import { demoAiAnalyses } from "@/services/demo/aiDemo";
+import { AiRequestError } from "./aiView";
 import type { DataSource } from "./DataSource";
 import { AI_PROVIDERS_NOT_CONFIGURED, enforceHonestStatus } from "./providerStatus";
 
@@ -38,5 +40,14 @@ export const demoDataSource: DataSource = {
   },
   async getNotifications() {
     return dayData(new Date()).notifications;
+  },
+  async getAiAnalyses(insights) {
+    return Object.fromEntries(insights.map((i) => [i.match.id, demoAiAnalyses(i)]));
+  },
+  async requestAiAnalysis() {
+    throw new AiRequestError(
+      "Mode démonstration : aucune IA n'est appelée. Connectez-vous avec un compte réel (offre Starter ou supérieure) pour lancer une analyse.",
+      "demo",
+    );
   },
 };

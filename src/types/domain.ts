@@ -149,6 +149,8 @@ export interface ProviderStatus {
   model: string | null;
   /** Date du dernier test réel de connexion — obligatoire pour l'état « connected » */
   lastCheckedAt: string | null;
+  /** Activé par un administrateur (fournisseurs réels uniquement) */
+  enabled?: boolean;
   message: string;
 }
 

@@ -4,6 +4,8 @@ import type { DataSource, SetupRequired } from "./DataSource";
 import { AI_PROVIDERS_NOT_CONFIGURED, enforceHonestStatus } from "./providerStatus";
 import { buildDashboard, buildInsights, type MatchRow, type OddsRow } from "./liveBuilders";
 import { type EngineOutputRow, parseEngineOutput, withEngine } from "./engineView";
+import { type AiOutputRow, AiRequestError, aiEstimatesFrom, groupAiOutputs } from "./aiView";
+import type { AiProvider, AiRequestResult } from "@/types/ai";
 
 /**
  * Source de données réelle (Supabase).
@@ -36,6 +38,21 @@ const MATCH_COLUMNS = `id, sport_id, kickoff_at, status, home_score, away_score,
   competition:competitions(id, code, name, country, sport_id),
   home:teams!matches_home_team_id_fkey(id, name, short_name),
   away:teams!matches_away_team_id_fkey(id, name, short_name)`;
+
+const AI_OUTPUT_COLUMNS = "match_id, provider, model, status, analysis, warnings, error, latency_ms, prompt_version, created_at";
+
+/** Sorties des IA (visibles à partir de l'offre Starter : la RLS ne renvoie rien aux autres). */
+async function fetchAiOutputs(matchIds: string[]): Promise<AiOutputRow[]> {
+  if (!supabase || !matchIds.length) return [];
+  const { data, error } = await supabase
+    .from("ai_outputs")
+    .select(AI_OUTPUT_COLUMNS)
+    .in("match_id", matchIds)
+    .order("created_at", { ascending: false })
+    .limit(3000);
+  if (error) throw new Error(`Lecture des analyses IA impossible : ${error.message}`);
+  return (data ?? []) as AiOutputRow[];
+}
 
 async function fetchDay(day: Date): Promise<MatchInsight[]> {
   if (!supabase) return [];
@@ -77,9 +94,14 @@ async function fetchDay(day: Date): Promise<MatchInsight[]> {
     if (e3) throw new Error(`Lecture des sorties du moteur impossible : ${e3.message}`);
     (eo ?? []).forEach((r) => engine.set(r.match_id, r as EngineOutputRow));
   }
+  const ai = groupAiOutputs(
+    await fetchAiOutputs(rows.map((r) => r.id)),
+    rows.map((r) => r.id),
+  );
   return buildInsights(rows, odds, STATS_PENDING_NOTE).map((i) => {
     const row = engine.get(i.match.id);
-    return withEngine(i, row ? parseEngineOutput(row) : null, STATS_PENDING_NOTE);
+    const withStats = withEngine(i, row ? parseEngineOutput(row) : null, STATS_PENDING_NOTE);
+    return { ...withStats, aiEstimates: aiEstimatesFrom(ai[i.match.id]) };
   });
 }
 
@@ -117,6 +139,7 @@ export const liveDataSource: DataSource = {
         state: r.state,
         model: r.model,
         lastCheckedAt: r.last_checked_at,
+        enabled: r.enabled,
         message: r.last_error ?? r.message ?? "",
       }))
       .sort((a, b) => MODEL_IDS.indexOf(a.id) - MODEL_IDS.indexOf(b.id));
@@ -138,5 +161,41 @@ export const liveDataSource: DataSource = {
       kind: n.kind === "account" ? "system" : n.kind,
       read: Boolean(n.read_at),
     }));
+  },
+  async getAiAnalyses(insights) {
+    const ids = insights.map((i) => i.match.id);
+    return groupAiOutputs(await fetchAiOutputs(ids), ids);
+  },
+  async requestAiAnalysis(matchId, options) {
+    if (!supabase) throw new AiRequestError(NOT_CONFIGURED.reason, "not_configured");
+    const { data, error } = await supabase.functions.invoke("ai-orchestrator", {
+      body: { job: "analyze", match_id: matchId, ...(options?.force ? { force: true } : {}) },
+    });
+    if (error) {
+      let message = error.message;
+      let reason: string | null = null;
+      try {
+        const ctx = (error as { context?: Response }).context;
+        const body = ctx ? await ctx.json() : null;
+        if (body?.error) message = body.error;
+        if (typeof body?.reason === "string") reason = body.reason;
+      } catch {
+        /* corps illisible : message d'origine conservé */
+      }
+      throw new AiRequestError(message, reason);
+    }
+    const d = (data ?? {}) as Record<string, unknown>;
+    return {
+      status: (d.status as AiRequestResult["status"]) ?? "failed",
+      providers: Array.isArray(d.providers)
+        ? (d.providers as { provider: AiProvider; status: "success" | "error"; error: string | null }[]).map((p) => ({
+            provider: p.provider,
+            status: p.status,
+            error: p.error ?? null,
+          }))
+        : [],
+      quotaRefunded: d.quota_refunded === true,
+      quota: (d.quota as AiRequestResult["quota"]) ?? null,
+    };
   },
 };

@@ -14,8 +14,9 @@ Plateforme d'intelligence artificielle et de prédiction sportive éditée par *
 | 2 | Supabase : authentification, rôles, offres et quotas, schéma, RLS, jeu responsable | ✅ Livrée |
 | 3 | Fournisseurs de données sportives (API-Football, Sportmonks, football-data.org, The Odds API), synchronisation planifiée | ✅ Livrée |
 | 4 | Moteur statistique : Poisson bayésien, Dixon-Coles, Elo, régression logistique, gradient boosting, validation hors échantillon, calibration, Monte-Carlo | ✅ Livrée |
-| 5 | Intégration OpenAI, Claude et DeepSeek | ⏭️ Suivante |
-| 6 – 11 | Consensus, combinaisons, Value Bets, historique, administration complète, tests | Planifiées |
+| 5 | GermySoft AI Orchestrator : OpenAI, Claude et DeepSeek en parallèle, sortie JSON stricte validée, tolérance aux pannes, quotas, journal des appels | ✅ Livrée |
+| 6 | Consensus IA | ⏭️ Suivante |
+| 7 – 11 | Combinaisons, Value Bets, historique, administration complète, tests | Planifiées |
 
 Voir [docs/ROADMAP.md](docs/ROADMAP.md) et [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -34,9 +35,16 @@ L'application se connecte au projet Supabase **GermySoftPredict** (URL et clé *
 | `npm run dev` | Serveur de développement |
 | `npm run build` | Build de production (`dist/`) |
 | `npm run build:preview` | Build statique autonome (chemins relatifs + routage par hash) |
-| `npm test` | 68 tests unitaires : moteur statistique, adaptateurs fournisseurs, conversions (Vitest) |
-| `npm run test:db` | 131 tests du schéma SQL, des RLS, des imports et du moteur (Postgres embarqué) |
+| `npm test` | 106 tests unitaires : moteur statistique, orchestrateur IA, adaptateurs fournisseurs, conversions (Vitest) |
+| `npm run test:db` | 195 tests du schéma SQL, des RLS, des imports, du moteur et de l'orchestrateur IA (Postgres embarqué) |
 | `npm run lint` / `npm run typecheck` | Qualité du code |
+
+## Activer les IA (Phase 5)
+
+1. Supabase › Edge Functions › Secrets : ajouter `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` et/ou `DEEPSEEK_API_KEY` (une seule suffit).
+2. Administration › Intelligence artificielle : choisir le modèle, activer le fournisseur, cliquer « Tester la connexion » (liste des modèles, aucun jeton consommé). Le statut « Connecté » n'apparaît qu'après ce test réussi ou une analyse réelle.
+3. Facultatif : saisir les tarifs du fournisseur (USD par million de jetons) pour que le coût de chaque appel soit calculé ; activer les analyses automatiques (désactivées par défaut).
+4. Les utilisateurs Starter et plus lancent une analyse depuis la page **Prédictions IA** (quota journalier de leur offre, rendu si aucune IA ne répond).
 
 ## Pile technique
 

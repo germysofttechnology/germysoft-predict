@@ -13,17 +13,25 @@
   9. `tune_sync_cadence` — cadences adaptées aux offres gratuites
   10. `stats_engine` — registre des modèles, exécutions, sorties du moteur, RPC d'entraînement et d'enregistrement, paramètres
   11. `schedule_stats_engine` — exécutions planifiées du moteur (04:15, 10:15, 16:15 UTC) et import nocturne de l'historique
-- `tests/rls.test.mjs` — 131 tests exécutés sur un Postgres embarqué (`npm run test:db`).
+  12. `ai_orchestrator` — sorties des IA, journal des appels, réglages globaux, contexte de match, réservation (cache, verrou, quota), enregistrement, tests de connexion, réglages administrateur
+  13. `schedule_ai_orchestrator` — test de connexion quotidien (05:05 UTC) et analyses automatiques (04:50, 10:50, 16:50 UTC, désactivées par défaut)
+- `tests/rls.test.mjs` — 195 tests exécutés sur un Postgres embarqué (`npm run test:db`).
 - `functions/sports-sync/` — Edge Function de synchronisation (déployée, `verify_jwt = false`, authentification interne : admin JWT ou secret de tâche planifiée).
 - `functions/stats-engine/` — Edge Function du moteur statistique (déployée, même authentification). Le moteur lui-même est dans `functions/_shared/engine/`.
+- `functions/ai-orchestrator/` — GermySoft AI Orchestrator (déployé, même authentification ; les utilisateurs connectés peuvent lancer `analyze`, soumis au quota de leur offre).
 
-Déploiement des fonctions avec la CLI : `supabase functions deploy sports-sync --no-verify-jwt` et `supabase functions deploy stats-engine --no-verify-jwt` (la CLI regroupe `_shared` automatiquement). Les versions en ligne ont été déployées sous forme d'un fichier unique généré par esbuild à partir de ces sources.
+Déploiement des fonctions avec la CLI : `supabase functions deploy sports-sync --no-verify-jwt`, `supabase functions deploy stats-engine --no-verify-jwt` et `supabase functions deploy ai-orchestrator --no-verify-jwt` (la CLI regroupe `_shared` automatiquement). Les versions en ligne ont été déployées sous forme d'un fichier unique généré par esbuild à partir de ces sources.
 
 ## Brancher un fournisseur de données
 1. Créer la clé chez le fournisseur choisi.
 2. Supabase › Edge Functions › Secrets : ajouter `API_FOOTBALL_KEY`, `FOOTBALL_DATA_TOKEN`, `SPORTMONKS_TOKEN` et/ou `THE_ODDS_API_KEY`.
 3. Application › Administration › Données sportives : « Tester la connexion », « Utiliser comme source », « Associer les compétitions », « Synchroniser le calendrier », puis « Importer l'historique » (saison en cours et précédente, nécessaire au moteur : au moins 210 matchs terminés par compétition).
 4. Administration › Moteur statistique : « Exécuter » pour une première analyse ; les tâches planifiées prennent ensuite le relais automatiquement.
+
+## Activer les IA
+1. Supabase › Edge Functions › Secrets : `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` et/ou `DEEPSEEK_API_KEY`.
+2. Application › Administration › Intelligence artificielle : vérifier le modèle, « Activer », puis « Tester la connexion ». Si la clé est valide mais le modèle absent, la liste des modèles accessibles s'affiche.
+3. Facultatif : tarifs (USD par million de jetons) pour le calcul du coût, analyses automatiques.
 
 ## Attribuer le rôle administrateur
 Après l'inscription du compte concerné (éditeur SQL Supabase) :

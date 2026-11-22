@@ -17,8 +17,10 @@ export type Database = {
           error: string | null;
           finished_at: string | null;
           id: string;
+          kind: "engine" | "ai";
           match_id: string;
-          requested_by: string | null;
+          /** Non lisible par les utilisateurs (droit de colonne retiré) */
+          requested_by?: string | null;
           started_at: string | null;
           status: string;
         };
@@ -43,6 +45,63 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      ai_outputs: {
+        Row: {
+          id: string;
+          analysis_run_id: string;
+          match_id: string;
+          provider: "openai" | "anthropic" | "deepseek";
+          model: string;
+          served_model: string | null;
+          prompt_version: string;
+          status: "success" | "error";
+          analysis: Json | null;
+          warnings: Json;
+          error: string | null;
+          error_kind: string | null;
+          latency_ms: number | null;
+          attempts: number;
+          input_tokens: number | null;
+          output_tokens: number | null;
+          cost_usd: number | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      ai_calls: {
+        Row: {
+          id: number;
+          analysis_run_id: string | null;
+          match_id: string | null;
+          provider: "openai" | "anthropic" | "deepseek";
+          model: string;
+          served_model: string | null;
+          job: "analyze" | "health";
+          trigger: "user" | "cron" | "admin";
+          requested_by: string | null;
+          attempt: number;
+          status: "success" | "error";
+          error_kind: string | null;
+          http_status: number | null;
+          latency_ms: number | null;
+          input_tokens: number | null;
+          output_tokens: number | null;
+          cost_usd: number | null;
+          error: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      app_settings: {
+        Row: { key: string; value: Json; updated_at: string };
+        Insert: never;
+        Update: never;
+        Relationships: [];
       };
       audit_logs: {
         Row: {
@@ -886,6 +945,8 @@ export type Database = {
       admin_set_provider_enabled: { Args: { _provider: string; _enabled: boolean }; Returns: undefined };
       admin_set_engine_settings: { Args: { _settings: Json }; Returns: Json };
       admin_set_engine_model: { Args: { _id: string; _enabled: boolean }; Returns: undefined };
+      admin_set_ai_provider: { Args: { _provider: string; _model: string; _settings: Json }; Returns: Json };
+      admin_set_ai_settings: { Args: { _settings: Json }; Returns: Json };
       admin_set_plan: {
         Args: { _period_end?: string; _plan: Database["public"]["Enums"]["plan_tier"]; _target: string };
         Returns: undefined;

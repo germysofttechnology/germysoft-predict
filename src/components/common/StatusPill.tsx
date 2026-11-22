@@ -14,7 +14,7 @@ const MAP: Record<ProviderState, { label: string; variant: "success" | "warning"
 export function StatusPill({ state }: { state: ProviderState }) {
   const { label, variant, icon: Icon } = MAP[state];
   return (
-    <Badge variant={variant}>
+    <Badge variant={variant} className="whitespace-nowrap">
       <Icon /> {label}
     </Badge>
   );

@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { AccountRequired } from "@/components/common/AccountRequired";
 import { SportsDataAdmin } from "@/components/admin/SportsDataAdmin";
 import { EngineAdmin } from "@/components/admin/EngineAdmin";
+import { AiAdmin } from "@/components/admin/AiAdmin";
 import { Panel, PanelHeader } from "@/components/common/Panel";
 import { ErrorState } from "@/components/common/states";
 import { Input, Select } from "@/components/ui/input";
@@ -64,7 +65,7 @@ function AdminLive() {
   const queryClient = useQueryClient();
   const users = useAdminUsers();
   const [filter, setFilter] = useState("");
-  const [tab, setTab] = useState<"users" | "sports" | "engine" | "audit">("users");
+  const [tab, setTab] = useState<"users" | "sports" | "engine" | "ai" | "audit">("users");
   const audit = useQuery({
     queryKey: ["admin", "audit"],
     queryFn: async () => {
@@ -102,12 +103,13 @@ function AdminLive() {
         description="Gestion des comptes et état des services. Chaque action est vérifiée côté serveur et inscrite au journal d'audit."
       />
 
-      <div role="tablist" aria-label="Sections de l'administration" className="flex gap-1 border-b">
+      <div role="tablist" aria-label="Sections de l'administration" className="flex gap-1 overflow-x-auto border-b">
         {(
           [
             ["users", "Utilisateurs"],
             ["sports", "Données sportives"],
             ["engine", "Moteur statistique"],
+            ["ai", "Intelligence artificielle"],
             ["audit", "Journal d'audit"],
           ] as const
         ).map(([id, label]) => (
@@ -118,7 +120,7 @@ function AdminLive() {
             aria-selected={tab === id}
             onClick={() => setTab(id)}
             className={
-              "-mb-px border-b-2 px-3 py-2 text-sm transition-colors " +
+              "-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors " +
               (tab === id ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")
             }
           >
@@ -129,6 +131,7 @@ function AdminLive() {
 
       {tab === "sports" && <SportsDataAdmin />}
       {tab === "engine" && <EngineAdmin />}
+      {tab === "ai" && <AiAdmin />}
 
       {tab === "users" && (
         <Panel>

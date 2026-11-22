@@ -303,6 +303,124 @@ await as(A, async () => {
 });
 await q("delete from public.user_roles where user_id=$1", [A]);
 
+console.log("\nPhase 5 : orchestrateur IA");
+const S = (await q(`insert into auth.users (email, raw_user_meta_data) values ('s@test.ci', '{"age_confirmed":"true"}') returning id`)).rows[0].id;
+const F = (await q(`insert into auth.users (email, raw_user_meta_data) values ('f@test.ci', '{"age_confirmed":"true"}') returning id`)).rows[0].id;
+await q("update public.subscriptions set plan_id='starter' where user_id=$1", [S]);
+await q("insert into public.odds_snapshots (match_id, market, selection, bookmaker, odds, observed_at, source) values ($1,'FT_1X2','draw','bk1',3.4,now(),'test'),($1,'FT_1X2','away','bk1',3.9,now(),'test'),($1,'FT_1X2','home','bk2',2.05,now(),'test')", [m.id]);
+const ctx = (await q("select public.ai_match_context($1) c", [m.id])).rows[0].c;
+ok("contexte : rencontre, équipes et compétition", ctx.match.home_team === "Équipe 1" && ctx.match.away_team === "Équipe 2" && ctx.match.competition, JSON.stringify(ctx.match));
+ok("contexte : forme récente (5 derniers, V/N/D)", ctx.recent_form.home.length === 5 && ctx.recent_form.home.every((x) => ["V", "N", "D"].includes(x.result)), JSON.stringify(ctx.recent_form.home));
+ok("contexte : résultat calculé du point de vue de l'équipe", ctx.recent_form.home.find((x) => x.date === "2026-10-11").result === "V", JSON.stringify(ctx.recent_form.home));
+ok("contexte : confrontation directe", ctx.head_to_head.length === 1 && ctx.head_to_head[0].score === "1-0", JSON.stringify(ctx.head_to_head));
+ok("contexte : classement des deux équipes", ctx.standings.rows.length === 2 && ctx.standings.teams_in_table === 4, JSON.stringify(ctx.standings));
+ok("contexte : bilan à domicile / à l'extérieur", ctx.venue_record.home_team_at_home.matches >= 3 && ctx.venue_record.away_team_away.matches >= 2, JSON.stringify(ctx.venue_record));
+ok("contexte : dernière cote par bookmaker et sélection", ctx.odds_rows.length === 4 && ctx.odds_rows.filter((o) => o.bookmaker === "bk1" && o.selection === "home").length === 1, JSON.stringify(ctx.odds_rows));
+ok("contexte : dernière sortie du moteur", ctx.engine && ctx.engine.status === "insufficient_data", JSON.stringify(ctx.engine));
+ok("contexte : qualité des données transmise", Array.isArray(ctx.data_quality.missing));
+ok("contexte : rencontre inconnue → null", (await q("select public.ai_match_context('00000000-0000-0000-0000-000000000000') c")).rows[0].c === null);
+
+const begin = (uid, trigger = "user", force = false) => q("select public.ai_begin_analysis($1, $2, $3, $4) r", [m.id, uid, trigger, force]).then((r) => r.rows[0].r);
+const bF = await begin(F);
+ok("Free : analyse IA refusée (quota 0)", bF.ok === false && bF.reason === "quota_exceeded" && bF.quota.limit === 0, JSON.stringify(bF));
+const bA = await begin(A);
+ok("auto-exclusion : analyse IA refusée", bA.ok === false && bA.reason === "self_excluded", JSON.stringify(bA));
+const b1 = await begin(S);
+ok("Starter : analyse réservée, quota consommé", b1.ok === true && b1.quota.used === 1 && b1.quota.limit === 5, JSON.stringify(b1));
+const bDup = await begin(S);
+ok("analyse déjà en cours : pas de second démarrage ni de quota", bDup.ok === false && bDup.reason === "running", JSON.stringify(bDup));
+ok("quota inchangé par le refus", (await q("select used from public.usage_counters where user_id=$1 and metric='ai_analyses_per_day'", [S])).rows[0].used === 1);
+
+const analysis = { probabilities: { home: 0.45, draw: 0.28, away: 0.27 }, over25: 0.52, bttsYes: null, confidence: "medium", keyFactors: ["Forme"], risks: ["Compositions inconnues"], dataUsed: ["standings"], missingData: ["Blessures"], summary: "Synthèse de test suffisamment longue." };
+const outputs = [
+  { provider: "openai", model: "gpt-6.1-terra", status: "success", analysis, warnings: [], latency_ms: 4200, attempts: 1, input_tokens: 1500, output_tokens: 300, cost_usd: 0.003 },
+  { provider: "anthropic", model: "claude-sonnet-5-5", status: "error", error: "Service momentanément indisponible.", error_detail: "Claude : service indisponible (HTTP 529).", error_kind: "unavailable", latency_ms: 900, attempts: 2 },
+  { provider: "deepseek", model: "deepseek-flash", status: "error", error: "Réponse non conforme.", error_detail: "DeepSeek : réponse vide.", error_kind: "invalid_output", latency_ms: 1200, attempts: 2 },
+];
+const calls = [
+  { provider: "openai", model: "gpt-6.1-terra", attempt: 1, status: "success", http_status: 200, latency_ms: 4200, input_tokens: 1500, output_tokens: 300, cost_usd: 0.003 },
+  { provider: "anthropic", model: "claude-sonnet-5-5", attempt: 1, status: "error", error_kind: "unavailable", http_status: 529, latency_ms: 400, error: "Claude : service indisponible (HTTP 529)." },
+];
+await q("update public.provider_status set state='missing_config', last_checked_at=null where kind='ai'");
+const fin = (await q("select public.ai_finish_analysis($1, 'gs-ai-prompt-test', $2::jsonb, $3::jsonb) r", [b1.analysis_run_id, JSON.stringify(outputs), JSON.stringify(calls)])).rows[0].r;
+ok("analyse partielle enregistrée (1 IA sur 3)", fin.status === "partial" && fin.successes === 1 && fin.quota_refunded === false, JSON.stringify(fin));
+ok("estimations : 1X2 + plus/moins 2,5 (BTTS null ignoré)", (await q("select count(*)::int n from public.model_estimates where analysis_run_id=$1 and source='openai'", [b1.analysis_run_id])).rows[0].n === 5);
+ok("moins de 2,5 buts = complément exact", Number((await q("select probability from public.model_estimates where analysis_run_id=$1 and market='OU_2.5' and selection='under'", [b1.analysis_run_id])).rows[0].probability) === 0.48);
+const aiSt = Object.fromEntries((await q("select id, state, last_error from public.provider_status where kind='ai'")).rows.map((r) => [r.id, r]));
+ok("OpenAI « connecté » après une réponse réelle", aiSt.openai.state === "connected" && aiSt.openai.last_error === null, JSON.stringify(aiSt.openai));
+ok("Claude « indisponible » après une panne de service", aiSt.anthropic.state === "unavailable" && aiSt.anthropic.last_error.includes("529"), JSON.stringify(aiSt.anthropic));
+ok("DeepSeek : sortie invalide sans changement d'état", aiSt.deepseek.state === "missing_config" && aiSt.deepseek.last_error.includes("vide"), JSON.stringify(aiSt.deepseek));
+ok("journal des appels enregistré", (await q("select count(*)::int n from public.ai_calls where analysis_run_id=$1 and trigger='user' and requested_by=$2", [b1.analysis_run_id, S])).rows[0].n === 2);
+await expectError("analyse déjà clôturée", () => q("select public.ai_finish_analysis($1, 'x', '[]', '[]')", [b1.analysis_run_id]), "clôturée");
+const bCache = await begin(S);
+ok("analyse récente : cache, sans quota", bCache.ok === false && bCache.reason === "cached" && bCache.analysis_run_id === b1.analysis_run_id, JSON.stringify(bCache));
+
+const b2 = await begin(S, "user", true);
+ok("nouvelle analyse forcée : quota consommé", b2.ok === true && b2.quota.used === 2, JSON.stringify(b2));
+const allFail = outputs.map((o) => ({ ...o, status: "error", analysis: undefined, error: "x", error_kind: "auth" }));
+const fin2 = (await q("select public.ai_finish_analysis($1, 'gs-ai-prompt-test', $2::jsonb, '[]') r", [b2.analysis_run_id, JSON.stringify(allFail)])).rows[0].r;
+ok("aucune IA disponible : échec et quota rendu", fin2.status === "failed" && fin2.quota_refunded === true, JSON.stringify(fin2));
+ok("compteur revenu à 1", (await q("select used from public.usage_counters where user_id=$1 and metric='ai_analyses_per_day'", [S])).rows[0].used === 1);
+ok("clé refusée : fournisseurs en erreur", (await q("select count(*)::int n from public.provider_status where kind='ai' and state='error'")).rows[0].n === 3);
+
+const b3 = await begin(null, "cron", true);
+ok("tâche planifiée : sans quota", b3.ok === true && b3.quota === null, JSON.stringify(b3));
+await q("update public.analysis_runs set started_at = now() - interval '11 minutes' where id=$1", [b3.analysis_run_id]);
+const b4 = await begin(null, "cron", true);
+ok("analyse interrompue clôturée, nouvelle analyse possible", b4.ok === true && (await q("select status from public.analysis_runs where id=$1", [b3.analysis_run_id])).rows[0].status === "failed", JSON.stringify(b4));
+const late = (await q("select id from public.matches where status='finished' limit 1")).rows[0].id;
+ok("rencontre commencée : refus", (await q("select public.ai_begin_analysis($1, null, 'cron', true) r", [late])).rows[0].r.reason === "started");
+await expectError("déclencheur invalide refusé", () => q("select public.ai_begin_analysis($1, null, 'bidon')", [m.id]), "invalide");
+
+await q("select public.ai_record_health('deepseek', 'deepseek-flash', true, true, 310, 200, null, null, null, 'admin')");
+ok("test de connexion réussi : DeepSeek « connecté »", (await q("select state, message from public.provider_status where id='deepseek'")).rows[0].state === "connected");
+await q("select public.ai_record_health('openai', 'gpt-inexistant', true, false, 280, 200, null, null, null, 'admin')");
+const so = (await q("select state, last_error from public.provider_status where id='openai'")).rows[0];
+ok("clé valide mais modèle absent : erreur explicite", so.state === "error" && so.last_error.includes("gpt-inexistant"), JSON.stringify(so));
+await q("select public.ai_record_health('anthropic', 'claude-sonnet-5-5', false, false, 0, null, 'missing_config', 'ANTHROPIC_API_KEY absente de Supabase Secrets.', null, 'cron')");
+ok("clé absente : « configuration manquante », sans appel journalisé", (await q("select state from public.provider_status where id='anthropic'")).rows[0].state === "missing_config" && (await q("select count(*)::int n from public.ai_calls where job='health'")).rows[0].n === 2);
+
+await as(S, async () => {
+  ok("Starter : lit les sorties des IA", (await q("select count(*)::int n from public.ai_outputs")).rows[0].n >= 3);
+  ok("Starter : ne lit pas le journal des appels", (await q("select count(*)::int n from public.ai_calls")).rows[0].n === 0);
+  ok("Starter : lit les réglages globaux", (await q("select value from public.app_settings where key='ai'")).rows[0].value.cacheHours === 6);
+  ok("analyses : colonnes publiques lisibles", (await q("select id, kind, status from public.analysis_runs where kind='ai'")).rows.length >= 4);
+  await expectError("analyses : demandeur non exposé", () => q("select requested_by from public.analysis_runs"), "permission denied");
+  await expectError("utilisateur : ai_begin_analysis interdit", () => q("select public.ai_begin_analysis($1, $2, 'user')", [m.id, S]), "permission denied");
+  await expectError("utilisateur : ai_finish_analysis interdit", () => q("select public.ai_finish_analysis($1, 'x', '[]', '[]')", [b4.analysis_run_id]), "permission denied");
+  await expectError("utilisateur : ai_match_context interdit", () => q("select public.ai_match_context($1)", [m.id]), "permission denied");
+  await expectError("utilisateur : ai_record_health interdit", () => q("select public.ai_record_health('openai','m',true,true,1,200,null,null,null,'admin')"), "permission denied");
+  await expectError("utilisateur : écriture des sorties interdite", () => q("delete from public.ai_outputs"), "permission denied");
+  await expectError("non-admin : réglages d'un fournisseur interdits", () => q(`select public.admin_set_ai_provider('openai','gpt-5','{}')`), "administrateurs");
+  await expectError("non-admin : réglages globaux interdits", () => q(`select public.admin_set_ai_settings('{"autoAnalyze":true}')`), "administrateurs");
+  const used = (await q("select public.consume_quota('ai_analyses_per_day') r")).rows[0].r;
+  ok("consume_quota (client) toujours fonctionnel", used.allowed === true && used.used === 2, JSON.stringify(used));
+});
+await as(F, async () => ok("Free : sorties des IA masquées", (await q("select count(*)::int n from public.ai_outputs")).rows[0].n === 0));
+await as(null, async () => await expectError("visiteur : sorties des IA inaccessibles", () => q("select * from public.ai_outputs"), "permission denied"));
+
+await q("insert into public.user_roles (user_id, role) values ($1, 'admin')", [A]);
+await as(A, async () => {
+  const p = (await q(`select public.admin_set_ai_provider('deepseek','deepseek-v4-pro','{"reasoning":"high","maxOutputTokens":3000,"priceInputPerM":0.5,"priceOutputPerM":null}') r`)).rows[0].r;
+  ok("admin : modèle et réglages enregistrés (fusion)", p.model === "deepseek-v4-pro" && p.settings.reasoning === "high" && p.settings.timeoutSeconds === 60 && p.settings.priceOutputPerM === null, JSON.stringify(p));
+  const sd = (await q("select state, message from public.provider_status where id='deepseek'")).rows[0];
+  ok("modèle modifié : nouveau test exigé avant « connecté »", sd.state === "missing_config" && sd.message.includes("test"), JSON.stringify(sd));
+  await expectError("raisonnement invalide refusé", () => q(`select public.admin_set_ai_provider('anthropic','claude-sonnet-5-5','{"reasoning":"high"}')`), "raisonnement");
+  await expectError("modèle invalide refusé", () => q(`select public.admin_set_ai_provider('openai','gpt 5; drop','{}')`), "modèle");
+  await expectError("clé secrète dans les réglages refusée", () => q(`select public.admin_set_ai_provider('openai','gpt-5','{"api_key":"sk-x"}')`), "inconnu");
+  await expectError("tarif négatif refusé", () => q(`select public.admin_set_ai_provider('openai','gpt-5','{"priceInputPerM":-1}')`), "Tarif");
+  await expectError("délai hors bornes refusé", () => q(`select public.admin_set_ai_provider('openai','gpt-5','{"timeoutSeconds":500}')`), "Délai");
+  await expectError("fournisseur non IA refusé", () => q(`select public.admin_set_ai_provider('api-football','x1','{}')`), "inconnu");
+  const g = (await q(`select public.admin_set_ai_settings('{"autoAnalyze":true,"autoMaxMatchesPerRun":3}') r`)).rows[0].r;
+  ok("admin : analyses automatiques activées, cache conservé", g.autoAnalyze === true && g.autoMaxMatchesPerRun === 3 && g.cacheHours === 6, JSON.stringify(g));
+  await expectError("réglage global inconnu refusé", () => q(`select public.admin_set_ai_settings('{"openai_key":"x"}')`), "inconnu");
+  await expectError("cache hors bornes refusé", () => q(`select public.admin_set_ai_settings('{"cacheHours":100}')`), "cache");
+  await expectError("booléen attendu", () => q(`select public.admin_set_ai_settings('{"autoAnalyze":"oui"}')`), "vrai ou faux");
+  ok("admin : lit le journal des appels", (await q("select count(*)::int n from public.ai_calls")).rows[0].n >= 4);
+  ok("réglages IA journalisés", (await q("select count(*)::int n from public.audit_logs where action like 'ai.%'")).rows[0].n === 2);
+});
+await q("delete from public.user_roles where user_id=$1", [A]);
+
 console.log("\nSecret des tâches planifiées");
 const secret = (await q("select value from private.app_secrets where name='cron_secret'")).rows[0].value;
 ok("secret généré (64 caractères hexadécimaux)", /^[0-9a-f]{64}$/.test(secret));

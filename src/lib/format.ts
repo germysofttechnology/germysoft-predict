@@ -1,7 +1,8 @@
 const LOCALE = "fr-FR";
 
+/** Espace fine insécable avant « % » (typographie française, jamais de retour à la ligne). */
 export const formatPercent = (p: number, digits = 0) =>
-  `${(p * 100).toLocaleString(LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits })} %`;
+  `${(p * 100).toLocaleString(LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits })}\u202F%`;
 
 export const formatDecimal = (v: number, digits = 1) => v.toLocaleString(LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 

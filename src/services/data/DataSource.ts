@@ -1,3 +1,4 @@
+import type { AiRequestResult, MatchAiAnalyses } from "@/types/ai";
 import type { AppNotification, DashboardData, MatchInsight, ProviderStatus } from "@/types/domain";
 
 /**
@@ -14,6 +15,10 @@ export interface DataSource {
   getMatchesOfDay(day: Date): Promise<MatchInsight[] | SetupRequired>;
   getProviderStatuses(): Promise<ProviderStatus[]>;
   getNotifications(): Promise<AppNotification[]>;
+  /** Analyses des IA (dernière réussite et dernier échec par fournisseur) pour des rencontres. */
+  getAiAnalyses(insights: readonly MatchInsight[]): Promise<Record<string, MatchAiAnalyses>>;
+  /** Demande une analyse IA (Edge Function ai-orchestrator, soumise au quota de l'offre). */
+  requestAiAnalysis(matchId: string, options?: { force?: boolean }): Promise<AiRequestResult>;
 }
 
 /** Retourné quand une fonctionnalité dépend d'une configuration absente. */

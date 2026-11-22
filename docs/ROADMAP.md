@@ -37,8 +37,17 @@
 - Import de l'historique des saisons (`sports-sync` › `history`) pour l'apprentissage.
 - Interface : probabilités réelles dans le Dashboard, page Analyse approfondie (modèles, matrice des scores, marchés, simulation, validation), onglet Administration › Moteur statistique ; démo calculée par le vrai moteur sur un historique fictif.
 
-## Phases 5 → 11
-5. GermySoft AI Orchestrator : trois agents, sortie JSON validée par schéma strict, tolérance aux pannes.
+## ✅ Phase 5 — GermySoft AI Orchestrator
+- Edge Function `ai-orchestrator` (déployée) : OpenAI (Responses API, sortie structurée stricte), Anthropic (Messages API, `output_config` json_schema), DeepSeek (mode json) interrogés en parallèle avec le même contexte.
+- Contexte construit uniquement en base (`ai_match_context`) : rencontre, dernière sortie du moteur, classement, forme, bilans domicile/extérieur, confrontations, cotes sans marge, qualité des données ; les rubriques absentes sont listées pour que les IA ne les inventent pas.
+- Validation de chaque réponse : schéma JSON strict, somme 1X2, plafond de 95 %, facteurs et synthèse obligatoires, rejet des formulations de certitude ; une nouvelle tentative avec l'erreur renvoyée au modèle, limite de jetons relevée après une troncature, pause après une limite de débit ; délai par appel et budget global.
+- Tolérance aux pannes : une IA en échec n'empêche pas les autres ; états des fournisseurs mis à jour seulement par une réponse réelle (test de connexion par liste des modèles, ou analyse).
+- Réservation atomique (`ai_begin_analysis`) : cache partagé, verrou par rencontre, quota journalier de l'offre ; quota rendu si aucune IA ne répond ; analyses interrompues clôturées.
+- Stockage : `ai_outputs` (analyses validées, Starter+), `model_estimates` (1X2, plus/moins 2,5, les deux marquent), `ai_calls` (journal détaillé : tentatives, latence, jetons, coût calculé depuis les tarifs saisis), `app_settings`.
+- Tâches planifiées : test de connexion quotidien ; analyses automatiques désactivées par défaut, plafonnées par exécution.
+- Interface : page Prédictions IA (comparaison moteur / IA / marché, écart en points, cartes détaillées, quota restant), estimations IA dans le Dashboard et la fiche match, onglet Administration › Intelligence artificielle ; démo avec exemples fictifs signalés.
+
+## Phases 6 → 11
 6. Consensus : moyenne pondérée par performance hors échantillon, médiane, écart, désaccord expliqué.
 7. Générateur de combinaisons (exhaustif / optimisé, corrélations) et simulateur.
 8. Value Bets, Live (si fournisseur compatible), notifications.

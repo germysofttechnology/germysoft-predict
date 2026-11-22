@@ -124,7 +124,7 @@ export function MatchDetailDialog({ insight, onOpenChange }: { insight: MatchIns
                 </table>
                 {insight.aiEstimates.length === 0 && insight.stats && (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Aucun agent IA configuré : seules les estimations statistiques sont disponibles.
+                    Aucune analyse IA pour cette rencontre (réservées aux offres Starter et supérieures) : voir la page Prédictions IA.
                   </p>
                 )}
 
