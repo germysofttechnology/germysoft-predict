@@ -47,8 +47,15 @@
 - Tâches planifiées : test de connexion quotidien ; analyses automatiques désactivées par défaut, plafonnées par exécution.
 - Interface : page Prédictions IA (comparaison moteur / IA / marché, écart en points, cartes détaillées, quota restant), estimations IA dans le Dashboard et la fiche match, onglet Administration › Intelligence artificielle ; démo avec exemples fictifs signalés.
 
-## Phases 6 → 11
-6. Consensus : moyenne pondérée par performance hors échantillon, médiane, écart, désaccord expliqué.
+## ✅ Phase 6 — Consensus des modèles
+- Méthode : moyenne pondérée (pas de vote majoritaire), médiane, écart max − min, écart-type, indice de désaccord (écart-type maximal en points), confiance (désaccord, incertitude du moteur, nombre de sources), divergences d'au moins 8 points expliquées par les facteurs avancés par l'IA concernée, comparaison au marché sans marge.
+- Poids : écart de log loss de chaque IA au moteur sur les mêmes rencontres réglées, rétréci n/(n + 50), ignoré sous 30 rencontres ; poids ∝ exp(−écart / 0,05), plancher de 5 %. Sans historique : poids égaux, affichés comme tels.
+- Conditions : moteur statistique publié (validé hors échantillon) et au moins une IA ; sinon motif explicite.
+- Calcul en base (`private.consensus_compute`), déclenché après chaque exécution du moteur et chaque analyse IA, isolé (une erreur n'annule jamais l'enregistrement du moteur ou des IA) ; même méthode en TypeScript pour la démo, vérifiée sur des cas communs.
+- Stockage : `consensus_outputs` (vue `latest_consensus`, Premium+), `source_performance` (log loss, Brier, écart apparié ; recalcul nocturne), prédictions de consensus immuables (`predictions.kind = 'consensus'`, nouveau jeu si le 1X2 bouge d'au moins 2 points ou si les sources changent), visibles des offres Premium et plus.
+- Interface : page Consensus IA (méthode et poids, sources, dispersion, marché, divergences), consensus réel dans le tableau de bord et la fiche match, réglages et recalcul dans Administration › IA et consensus ; démo calculée par le vrai algorithme.
+
+## Phases 7 → 11
 7. Générateur de combinaisons (exhaustif / optimisé, corrélations) et simulateur.
 8. Value Bets, Live (si fournisseur compatible), notifications.
 9. Historique immuable, Prediction Autopsy, Performance Lab (Brier, log loss, calibration, ROI, CLV, IC).

@@ -3,6 +3,7 @@ import { RefreshCw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useDashboard, useProviderStatuses } from "@/hooks/useData";
 import { useDataSource } from "@/providers/DataSourceProvider";
+import { useAuth } from "@/providers/AuthProvider";
 import { isSetupRequired } from "@/services/data/DataSource";
 import type { MatchInsight } from "@/types/domain";
 import { SlateTimeline } from "@/components/dashboard/SlateTimeline";
@@ -11,6 +12,7 @@ import { MatchesTable } from "@/components/dashboard/MatchesTable";
 import { AiActivityPanel } from "@/components/dashboard/AiActivityPanel";
 import { DataQualityPanel } from "@/components/dashboard/DataQualityPanel";
 import { ConsensusPanel } from "@/components/dashboard/ConsensusPanel";
+import { hasConsensusAccess } from "@/services/data/consensusView";
 import { CompetitionBreakdown } from "@/components/dashboard/CompetitionBreakdown";
 import { PerformanceChart } from "@/components/dashboard/PerformanceChart";
 import { OddsAlertsPanel } from "@/components/dashboard/OddsAlertsPanel";
@@ -24,6 +26,7 @@ import { formatRelative } from "@/lib/format";
 
 export default function Dashboard() {
   const source = useDataSource();
+  const { session } = useAuth();
   const isDemo = source.kind === "demo";
   const dashboard = useDashboard();
   const providers = useProviderStatuses();
@@ -89,7 +92,12 @@ export default function Dashboard() {
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-3 [&>*]:min-w-0">
             <div className="xl:col-span-2">
-              <ConsensusPanel insights={data.insights} onSelect={setSelected} isDemo={isDemo} />
+              <ConsensusPanel
+                insights={data.insights}
+                onSelect={setSelected}
+                isDemo={isDemo}
+                locked={session?.mode === "live" && !hasConsensusAccess(session.user.role)}
+              />
             </div>
             <CompetitionBreakdown data={data.byCompetition} />
           </div>

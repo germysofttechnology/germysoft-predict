@@ -1,4 +1,5 @@
 import type { EngineAnalysis } from "./engine";
+import type { ConsensusResult } from "./consensus";
 
 /**
  * Modèle de domaine GermySoft-Predict.
@@ -124,6 +125,8 @@ export interface MatchInsight {
   statsNote?: string;
   /** Dernière sortie complète du moteur statistique (marchés, simulations, incertitude) */
   engine?: EngineAnalysis | null;
+  /** Dernier consensus complet (poids, dispersion, divergences) — offres Premium et plus */
+  consensusDetail?: ConsensusResult | null;
 }
 
 export interface Match {

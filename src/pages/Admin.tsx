@@ -7,6 +7,7 @@ import { AccountRequired } from "@/components/common/AccountRequired";
 import { SportsDataAdmin } from "@/components/admin/SportsDataAdmin";
 import { EngineAdmin } from "@/components/admin/EngineAdmin";
 import { AiAdmin } from "@/components/admin/AiAdmin";
+import { ConsensusAdmin } from "@/components/admin/ConsensusAdmin";
 import { Panel, PanelHeader } from "@/components/common/Panel";
 import { ErrorState } from "@/components/common/states";
 import { Input, Select } from "@/components/ui/input";
@@ -109,7 +110,7 @@ function AdminLive() {
             ["users", "Utilisateurs"],
             ["sports", "Données sportives"],
             ["engine", "Moteur statistique"],
-            ["ai", "Intelligence artificielle"],
+            ["ai", "IA et consensus"],
             ["audit", "Journal d'audit"],
           ] as const
         ).map(([id, label]) => (
@@ -131,7 +132,12 @@ function AdminLive() {
 
       {tab === "sports" && <SportsDataAdmin />}
       {tab === "engine" && <EngineAdmin />}
-      {tab === "ai" && <AiAdmin />}
+      {tab === "ai" && (
+        <div className="space-y-5">
+          <AiAdmin />
+          <ConsensusAdmin />
+        </div>
+      )}
 
       {tab === "users" && (
         <Panel>

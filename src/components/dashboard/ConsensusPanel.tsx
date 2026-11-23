@@ -1,5 +1,6 @@
 import type { MatchInsight, ModelSource } from "@/types/domain";
 import { MODEL_LABELS, SELECTION_LABELS } from "@/types/domain";
+import { Link } from "react-router-dom";
 import { Panel, PanelHeader } from "@/components/common/Panel";
 import { Badge } from "@/components/ui/badge";
 import { formatDecimal, formatPercent } from "@/lib/format";
@@ -18,9 +19,20 @@ const WINDOW = 0.15; // ± 15 points autour du consensus, identique pour chaque 
  * Nuage de points : position de chaque modèle autour du consensus pondéré.
  * La fenêtre est identique pour chaque ligne, les écarts sont donc comparables.
  */
-export function ConsensusPanel({ insights, onSelect, isDemo }: { insights: MatchInsight[]; onSelect: (i: MatchInsight) => void; isDemo: boolean }) {
+export function ConsensusPanel({
+  insights,
+  onSelect,
+  isDemo,
+  locked = false,
+}: {
+  insights: MatchInsight[];
+  onSelect: (i: MatchInsight) => void;
+  isDemo: boolean;
+  /** Offre sans consensus (Free, Starter) */
+  locked?: boolean;
+}) {
   const rows = insights
-    .filter((i) => i.consensus && i.aiEstimates.length && i.match.status === "scheduled")
+    .filter((i) => i.consensus && i.match.status === "scheduled")
     .sort((a, b) => b.consensus!.disagreementIndex - a.consensus!.disagreementIndex)
     .slice(0, 5);
 
@@ -48,10 +60,13 @@ export function ConsensusPanel({ insights, onSelect, isDemo }: { insights: Match
         <ul className="divide-y border-t">
           {rows.map((ins) => {
             const c = ins.consensus!;
-            const estimates = [
-              ...(ins.stats ? [{ source: "germysoft-stats" as ModelSource, p: ins.stats.probabilities[c.selection] }] : []),
-              ...ins.aiEstimates.map((e) => ({ source: e.source, p: e.probabilities[c.selection] })),
-            ];
+            // Estimations retenues par le calcul du consensus (mêmes horodatages que le consensus affiché)
+            const estimates = ins.consensusDetail?.inputs.length
+              ? ins.consensusDetail.inputs.map((e) => ({ source: e.source, p: e.probabilities[c.selection] }))
+              : [
+                  ...(ins.stats ? [{ source: "germysoft-stats" as ModelSource, p: ins.stats.probabilities[c.selection] }] : []),
+                  ...ins.aiEstimates.map((e) => ({ source: e.source, p: e.probabilities[c.selection] })),
+                ];
             const lo = c.probability - WINDOW;
             const pos = (p: number) => `${Math.min(100, Math.max(0, ((p - lo) / (2 * WINDOW)) * 100))}%`;
             return (
@@ -108,13 +123,28 @@ export function ConsensusPanel({ insights, onSelect, isDemo }: { insights: Match
             );
           })}
         </ul>
+      ) : locked ? (
+        <p className="border-t px-5 py-8 text-sm text-muted-foreground">
+          Le consensus des modèles est inclus à partir de l'offre Premium.{" "}
+          <Link to="/abonnements" className="font-medium text-primary underline-offset-4 hover:underline">
+            Voir les offres
+          </Link>
+        </p>
       ) : (
         <p className="border-t px-5 py-8 text-sm text-muted-foreground">
-          Le consensus apparaîtra dès qu'au moins un agent IA et le moteur statistique auront analysé un match à venir.
+          Le consensus apparaîtra dès que le moteur statistique et au moins une IA auront analysé un match à venir.
         </p>
       )}
-      <p className="border-t px-5 py-3 text-[12px] text-muted-foreground">
-        Moyenne pondérée par la performance mesurée hors échantillon. Un accord entre modèles n'est pas une preuve de fiabilité.
+      <p className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t px-5 py-3 text-[12px] text-muted-foreground">
+        <span>
+          Moyenne pondérée selon la performance mesurée sur des rencontres réglées (poids égaux tant que l'historique est trop court). Un accord entre
+          modèles n'est pas une preuve de fiabilité.
+        </span>
+        {!locked && (
+          <Link to="/consensus" className="shrink-0 font-medium text-primary underline-offset-4 hover:underline">
+            Détail du consensus
+          </Link>
+        )}
       </p>
     </Panel>
   );

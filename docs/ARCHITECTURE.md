@@ -28,6 +28,7 @@
 | `config/` | Variables publiques (`env.ts`), navigation (18 menus), feuille de route, marque |
 | `types/domain.ts` | Modèle de domaine multi-sports (matchs, qualité des données, estimations, consensus, cotes, statuts) |
 | `types/ai.ts` | Analyses des IA (contenu validé, réussite / échec par fournisseur, résultat d'une demande) |
+| `types/consensus.ts` | Consensus (entrées, poids, dispersion, divergences), performance des sources, réglages |
 | `lib/stats/` | Outils mathématiques de l'interface : cotes (marge, sans marge, EV), Brier/log loss, consensus, RNG déterministe |
 | `@engine` → `supabase/functions/_shared/engine/` | Moteur statistique pur, partagé entre l'Edge Function et le navigateur (démo) |
 | `services/data/` | Contrat `DataSource` + implémentations démo et live ; garde-fou `enforceHonestStatus` |
@@ -35,7 +36,7 @@
 | `services/supabase/` | Client public (null si non configuré) |
 | `providers/` | Thème, authentification (Supabase ou démo), source de données |
 | `components/` | `ui/` (primitives), `brand/` (logo, barre 1X2), `layout/`, `dashboard/`, `match/`, `common/` |
-| `pages/` | Connexion, Dashboard, Matchs du jour, Tous les matchs, Prédictions IA, Analyse approfondie, compte, administration, fiches modules, 404 |
+| `pages/` | Connexion, Dashboard, Matchs du jour, Tous les matchs, Prédictions IA, Consensus IA, Analyse approfondie, compte, administration, fiches modules, 404 |
 
 ## Principes
 
@@ -112,6 +113,25 @@ Utilisateur Starter+ ─► ai-orchestrator (JWT) ─► ai_begin_analysis : cac
 | `lib/context.ts` | Mise en forme du contexte, synthèse des cotes sans marge, rubriques indisponibles, messages d'erreur destinés aux utilisateurs |
 
 Les IA ne fournissent qu'une estimation parmi d'autres : aucune prédiction (`predictions`) n'est créée à partir d'elles avant le consensus (Phase 6).
+
+## Consensus (Phase 6)
+
+```
+engine_outputs (insert) ─┐
+analysis_runs IA terminée ┴─► private.refresh_consensus(match)
+                               ├─ entrées : dernière sortie publiée du moteur + dernière analyse réussie de chaque IA
+                               ├─ poids : source_performance (écart de log loss apparié au moteur, rétréci)
+                               ├─ private.consensus_compute → consensus_outputs (si les estimations ont changé)
+                               └─ prédictions de consensus immuables (1X2, plus/moins 2,5, les deux marquent)
+pg_cron 03:35 UTC ─► private.run_consensus_maintenance : performance puis rencontres à venir
+```
+
+| Mesure | Définition |
+| ------ | ---------- |
+| Poids | exp(−Δ̃ / τ) normalisé, plancher puis renormalisation ; Δ̃ = n/(n + k) × (log loss source − log loss moteur), 0 sous le minimum de rencontres |
+| Indice de désaccord | Écart-type maximal entre sources sur les trois issues, en points : < 3 faible, < 6 modéré, sinon élevé |
+| Confiance | Faible si désaccord élevé ou incertitude du moteur élevée ; élevée si désaccord faible, moteur sûr et au moins 3 sources ; modérée sinon |
+| Divergence | Source à au moins 8 points du consensus sur une issue, accompagnée de ses deux premiers facteurs |
 
 ## Sécurité
 

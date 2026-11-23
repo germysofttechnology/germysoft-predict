@@ -1,0 +1,583 @@
+[
+  {
+    "name": "trois sources, aucun historique : poids égaux",
+    "inputs": [
+      {
+        "source": "germysoft-stats",
+        "probabilities": {
+          "home": 0.48,
+          "draw": 0.27,
+          "away": 0.25
+        },
+        "over25": 0.52,
+        "bttsYes": 0.49,
+        "at": null,
+        "factors": []
+      },
+      {
+        "source": "openai",
+        "probabilities": {
+          "home": 0.45,
+          "draw": 0.29,
+          "away": 0.26
+        },
+        "over25": 0.55,
+        "bttsYes": null,
+        "at": null,
+        "factors": ["Forme récente favorable."]
+      },
+      {
+        "source": "anthropic",
+        "probabilities": {
+          "home": 0.5,
+          "draw": 0.26,
+          "away": 0.24
+        },
+        "over25": null,
+        "bttsYes": null,
+        "at": null,
+        "factors": []
+      }
+    ],
+    "basis": [],
+    "engineUncertainty": "modérée",
+    "market": {
+      "home": 0.46,
+      "draw": 0.28,
+      "away": 0.26
+    },
+    "expected": {
+      "status": "published",
+      "reason": null,
+      "version": "gs-consensus-6.0.0",
+      "sources": ["germysoft-stats", "openai", "anthropic"],
+      "weights": [
+        {
+          "source": "germysoft-stats",
+          "weight": 0.3333333333333333,
+          "basis": "référence",
+          "nPaired": 0,
+          "shrunkDelta": 0
+        },
+        {
+          "source": "openai",
+          "weight": 0.3333333333333333,
+          "basis": "égal",
+          "nPaired": 0,
+          "shrunkDelta": 0
+        },
+        {
+          "source": "anthropic",
+          "weight": 0.3333333333333333,
+          "basis": "égal",
+          "nPaired": 0,
+          "shrunkDelta": 0
+        }
+      ],
+      "probabilities": {
+        "home": 0.4766666666666666,
+        "draw": 0.2733333333333334,
+        "away": 0.25
+      },
+      "median": {
+        "home": 0.48,
+        "draw": 0.27,
+        "away": 0.25
+      },
+      "spread": {
+        "home": 0.04999999999999999,
+        "draw": 0.02999999999999997,
+        "away": 0.020000000000000018
+      },
+      "sd": {
+        "home": 0.025166114784235825,
+        "draw": 0.01527525231651945,
+        "away": 0.010000000000000009
+      },
+      "over25": 0.535,
+      "bttsYes": null,
+      "disagreementIndex": 2.5166114784235827,
+      "disagreementLevel": "faible",
+      "confidence": "modérée",
+      "favorite": "home",
+      "divergences": [],
+      "market": {
+        "probabilities": {
+          "home": 0.46,
+          "draw": 0.28,
+          "away": 0.26
+        },
+        "diffPoints": {
+          "home": 1.6666666666666607,
+          "draw": -0.6666666666666654,
+          "away": -1.0000000000000009
+        }
+      }
+    }
+  },
+  {
+    "name": "quatre sources, performance mesurée et rétrécie",
+    "inputs": [
+      {
+        "source": "deepseek",
+        "probabilities": {
+          "home": 0.38,
+          "draw": 0.3,
+          "away": 0.32
+        },
+        "over25": 0.6,
+        "bttsYes": 0.58,
+        "at": null,
+        "factors": []
+      },
+      {
+        "source": "germysoft-stats",
+        "probabilities": {
+          "home": 0.41,
+          "draw": 0.29,
+          "away": 0.3
+        },
+        "over25": 0.57,
+        "bttsYes": 0.55,
+        "at": null,
+        "factors": []
+      },
+      {
+        "source": "openai",
+        "probabilities": {
+          "home": 0.43,
+          "draw": 0.28,
+          "away": 0.29
+        },
+        "over25": 0.54,
+        "bttsYes": 0.52,
+        "at": null,
+        "factors": []
+      },
+      {
+        "source": "anthropic",
+        "probabilities": {
+          "home": 0.4,
+          "draw": 0.3,
+          "away": 0.3
+        },
+        "over25": 0.58,
+        "bttsYes": 0.56,
+        "at": null,
+        "factors": []
+      }
+    ],
+    "basis": [
+      {
+        "source": "openai",
+        "nPaired": 120,
+        "deltaLogLoss": -0.03
+      },
+      {
+        "source": "anthropic",
+        "nPaired": 80,
+        "deltaLogLoss": 0.04
+      },
+      {
+        "source": "deepseek",
+        "nPaired": 10,
+        "deltaLogLoss": -0.2
+      },
+      {
+        "source": "germysoft-stats",
+        "nPaired": 200,
+        "deltaLogLoss": 0
+      }
+    ],
+    "engineUncertainty": "faible",
+    "market": null,
+    "expected": {
+      "status": "published",
+      "reason": null,
+      "version": "gs-consensus-6.0.0",
+      "sources": ["germysoft-stats", "openai", "anthropic", "deepseek"],
+      "weights": [
+        {
+          "source": "germysoft-stats",
+          "weight": 0.24163011721738809,
+          "basis": "référence",
+          "nPaired": 200,
+          "shrunkDelta": 0
+        },
+        {
+          "source": "openai",
+          "weight": 0.3690519896266015,
+          "basis": "performance",
+          "nPaired": 120,
+          "shrunkDelta": -0.021176470588235293
+        },
+        {
+          "source": "anthropic",
+          "weight": 0.1476877759386224,
+          "basis": "performance",
+          "nPaired": 80,
+          "shrunkDelta": 0.02461538461538462
+        },
+        {
+          "source": "deepseek",
+          "weight": 0.24163011721738809,
+          "basis": "égal",
+          "nPaired": 10,
+          "shrunkDelta": 0
+        }
+      ],
+      "probabilities": {
+        "home": 0.4086552585166242,
+        "draw": 0.2902026590352941,
+        "away": 0.30114208244808177
+      },
+      "median": {
+        "home": 0.405,
+        "draw": 0.295,
+        "away": 0.3
+      },
+      "spread": {
+        "home": 0.04999999999999999,
+        "draw": 0.019999999999999962,
+        "away": 0.030000000000000027
+      },
+      "sd": {
+        "home": 0.02081665999466132,
+        "draw": 0.009574271077563366,
+        "away": 0.012583057392117927
+      },
+      "over25": 0.5676542215871099,
+      "bttsYes": 0.5476542215871099,
+      "disagreementIndex": 2.081665999466132,
+      "disagreementLevel": "faible",
+      "confidence": "élevée",
+      "favorite": "home",
+      "divergences": [],
+      "market": null
+    }
+  },
+  {
+    "name": "source nettement moins bonne : plancher de poids",
+    "inputs": [
+      {
+        "source": "germysoft-stats",
+        "probabilities": {
+          "home": 0.6,
+          "draw": 0.24,
+          "away": 0.16
+        },
+        "over25": null,
+        "bttsYes": null,
+        "at": null,
+        "factors": []
+      },
+      {
+        "source": "openai",
+        "probabilities": {
+          "home": 0.3,
+          "draw": 0.3,
+          "away": 0.4
+        },
+        "over25": null,
+        "bttsYes": null,
+        "at": null,
+        "factors": ["Absences non confirmées."]
+      }
+    ],
+    "basis": [
+      {
+        "source": "openai",
+        "nPaired": 500,
+        "deltaLogLoss": 0.5
+      }
+    ],
+    "engineUncertainty": "élevée",
+    "market": {
+      "home": 0.55,
+      "draw": 0.25,
+      "away": 0.2
+    },
+    "expected": {
+      "status": "published",
+      "reason": null,
+      "version": "gs-consensus-6.0.0",
+      "sources": ["germysoft-stats", "openai"],
+      "weights": [
+        {
+          "source": "germysoft-stats",
+          "weight": 0.952375841951209,
+          "basis": "référence",
+          "nPaired": 0,
+          "shrunkDelta": 0
+        },
+        {
+          "source": "openai",
+          "weight": 0.04762415804879104,
+          "basis": "performance",
+          "nPaired": 500,
+          "shrunkDelta": 0.45454545454545453
+        }
+      ],
+      "probabilities": {
+        "home": 0.5857127525853627,
+        "draw": 0.24285744948292748,
+        "away": 0.1714297979317099
+      },
+      "median": {
+        "home": 0.44999999999999996,
+        "draw": 0.27,
+        "away": 0.28
+      },
+      "spread": {
+        "home": 0.3,
+        "draw": 0.06,
+        "away": 0.24000000000000002
+      },
+      "sd": {
+        "home": 0.21213203435596426,
+        "draw": 0.042426406871192854,
+        "away": 0.16970562748477142
+      },
+      "over25": null,
+      "bttsYes": null,
+      "disagreementIndex": 21.213203435596427,
+      "disagreementLevel": "élevé",
+      "confidence": "faible",
+      "favorite": "home",
+      "divergences": [
+        {
+          "source": "openai",
+          "selection": "home",
+          "sourceProbability": 0.3,
+          "consensusProbability": 0.5857127525853627,
+          "diffPoints": -28.57127525853627,
+          "factors": ["Absences non confirmées."]
+        }
+      ],
+      "market": {
+        "probabilities": {
+          "home": 0.55,
+          "draw": 0.25,
+          "away": 0.2
+        },
+        "diffPoints": {
+          "home": 3.571275258536266,
+          "draw": -0.7142550517072521,
+          "away": -2.857020206829011
+        }
+      }
+    }
+  },
+  {
+    "name": "divergence expliquée par les facteurs de l'IA",
+    "inputs": [
+      {
+        "source": "germysoft-stats",
+        "probabilities": {
+          "home": 0.5,
+          "draw": 0.27,
+          "away": 0.23
+        },
+        "over25": 0.55,
+        "bttsYes": 0.5,
+        "at": null,
+        "factors": []
+      },
+      {
+        "source": "openai",
+        "probabilities": {
+          "home": 0.32,
+          "draw": 0.3,
+          "away": 0.38
+        },
+        "over25": null,
+        "bttsYes": null,
+        "at": null,
+        "factors": ["L'équipe à l'extérieur reste sur 5 victoires.", "Écart de cotes en faveur de l'extérieur.", "Troisième facteur."]
+      },
+      {
+        "source": "anthropic",
+        "probabilities": {
+          "home": 0.49,
+          "draw": 0.28,
+          "away": 0.23
+        },
+        "over25": 0.6,
+        "bttsYes": null,
+        "at": null,
+        "factors": []
+      },
+      {
+        "source": "deepseek",
+        "probabilities": {
+          "home": 1.4,
+          "draw": 0.1,
+          "away": 0.1
+        },
+        "over25": null,
+        "bttsYes": null,
+        "at": null,
+        "factors": []
+      }
+    ],
+    "basis": [],
+    "engineUncertainty": "modérée",
+    "market": null,
+    "expected": {
+      "status": "published",
+      "reason": null,
+      "version": "gs-consensus-6.0.0",
+      "sources": ["germysoft-stats", "openai", "anthropic"],
+      "weights": [
+        {
+          "source": "germysoft-stats",
+          "weight": 0.3333333333333333,
+          "basis": "référence",
+          "nPaired": 0,
+          "shrunkDelta": 0
+        },
+        {
+          "source": "openai",
+          "weight": 0.3333333333333333,
+          "basis": "égal",
+          "nPaired": 0,
+          "shrunkDelta": 0
+        },
+        {
+          "source": "anthropic",
+          "weight": 0.3333333333333333,
+          "basis": "égal",
+          "nPaired": 0,
+          "shrunkDelta": 0
+        }
+      ],
+      "probabilities": {
+        "home": 0.43666666666666665,
+        "draw": 0.2833333333333333,
+        "away": 0.27999999999999997
+      },
+      "median": {
+        "home": 0.49,
+        "draw": 0.28,
+        "away": 0.23
+      },
+      "spread": {
+        "home": 0.18,
+        "draw": 0.02999999999999997,
+        "away": 0.15
+      },
+      "sd": {
+        "home": 0.10115993936995678,
+        "draw": 0.01527525231651945,
+        "away": 0.08660254037844387
+      },
+      "over25": 0.575,
+      "bttsYes": null,
+      "disagreementIndex": 10.115993936995677,
+      "disagreementLevel": "élevé",
+      "confidence": "faible",
+      "favorite": "home",
+      "divergences": [
+        {
+          "source": "openai",
+          "selection": "home",
+          "sourceProbability": 0.32,
+          "consensusProbability": 0.43666666666666665,
+          "diffPoints": -11.666666666666664,
+          "factors": ["L'équipe à l'extérieur reste sur 5 victoires.", "Écart de cotes en faveur de l'extérieur."]
+        }
+      ],
+      "market": null
+    }
+  },
+  {
+    "name": "sans moteur statistique : insuffisant",
+    "inputs": [
+      {
+        "source": "openai",
+        "probabilities": {
+          "home": 0.45,
+          "draw": 0.29,
+          "away": 0.26
+        },
+        "over25": null,
+        "bttsYes": null,
+        "at": null,
+        "factors": []
+      },
+      {
+        "source": "anthropic",
+        "probabilities": {
+          "home": 0.5,
+          "draw": 0.26,
+          "away": 0.24
+        },
+        "over25": null,
+        "bttsYes": null,
+        "at": null,
+        "factors": []
+      }
+    ],
+    "basis": [],
+    "engineUncertainty": null,
+    "market": null,
+    "expected": {
+      "status": "insufficient",
+      "reason": "Le moteur statistique n'a pas publié d'estimation validée : pas de consensus sans cette référence.",
+      "version": "gs-consensus-6.0.0",
+      "sources": ["openai", "anthropic"],
+      "weights": [],
+      "probabilities": null,
+      "median": null,
+      "spread": null,
+      "sd": null,
+      "over25": null,
+      "bttsYes": null,
+      "disagreementIndex": null,
+      "disagreementLevel": null,
+      "confidence": null,
+      "favorite": null,
+      "divergences": [],
+      "market": null
+    }
+  },
+  {
+    "name": "moteur seul : insuffisant",
+    "inputs": [
+      {
+        "source": "germysoft-stats",
+        "probabilities": {
+          "home": 0.45,
+          "draw": 0.29,
+          "away": 0.26
+        },
+        "over25": null,
+        "bttsYes": null,
+        "at": null,
+        "factors": []
+      }
+    ],
+    "basis": [],
+    "engineUncertainty": "faible",
+    "market": null,
+    "expected": {
+      "status": "insufficient",
+      "reason": "Aucune analyse IA valide pour cette rencontre : le consensus attend au moins une IA.",
+      "version": "gs-consensus-6.0.0",
+      "sources": ["germysoft-stats"],
+      "weights": [],
+      "probabilities": null,
+      "median": null,
+      "spread": null,
+      "sd": null,
+      "over25": null,
+      "bttsYes": null,
+      "disagreementIndex": null,
+      "disagreementLevel": null,
+      "confidence": null,
+      "favorite": null,
+      "divergences": [],
+      "market": null
+    }
+  }
+]

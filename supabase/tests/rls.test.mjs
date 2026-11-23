@@ -421,6 +421,139 @@ await as(A, async () => {
 });
 await q("delete from public.user_roles where user_id=$1", [A]);
 
+console.log("\nPhase 6 : consensus");
+// 1. Même méthode qu'en TypeScript : cas partagés (supabase/tests/consensus_vectors.json)
+const VECTORS = JSON.parse(fs.readFileSync(new URL("./consensus_vectors.json", import.meta.url), "utf8"));
+const DEFAULT_SETTINGS = { tau: 0.05, floorWeight: 0.05, priorStrength: 50, minPairedMatches: 30, divergencePoints: 8, windowDays: 180 };
+const near = (a, e, path = "") => {
+  if (typeof e === "number") return typeof a === "number" && Math.abs(a - e) < 1e-9 ? null : `${path}: ${a} ≠ ${e}`;
+  if (Array.isArray(e)) {
+    if (!Array.isArray(a) || a.length !== e.length) return `${path}: longueur ${a?.length} ≠ ${e.length}`;
+    for (let i = 0; i < e.length; i++) { const d = near(a[i], e[i], `${path}[${i}]`); if (d) return d; }
+    return null;
+  }
+  if (e && typeof e === "object") {
+    for (const [k, v] of Object.entries(e)) { const d = near(a?.[k], v, `${path}.${k}`); if (d) return d; }
+    return null;
+  }
+  return JSON.stringify(a) === JSON.stringify(e) ? null : `${path}: ${JSON.stringify(a)} ≠ ${JSON.stringify(e)}`;
+};
+for (const v of VECTORS) {
+  const r = (await q("select private.consensus_compute($1::jsonb, $2::jsonb, $3::jsonb, $4, $5::jsonb) r",
+    [JSON.stringify(v.inputs), JSON.stringify(v.basis), JSON.stringify(DEFAULT_SETTINGS), v.engineUncertainty, v.market === null ? null : JSON.stringify(v.market)])).rows[0].r;
+  const diff = near(r, v.expected);
+  ok(`SQL = TypeScript : ${v.name}`, !diff, diff);
+}
+
+// 2. Recalcul automatique après le moteur
+const consensusOf = async (id) => (await q("select * from public.latest_consensus where match_id=$1", [id])).rows[0];
+const consensusCount = async (id) => (await q("select count(*)::int n from public.consensus_outputs where match_id=$1", [id])).rows[0].n;
+const consPreds = async (id) => (await q("select count(*)::int n from public.predictions where match_id=$1 and kind='consensus'", [id])).rows[0].n;
+await ingest([output(0.50)]);
+let c = await consensusOf(m.id);
+ok("moteur publié + IA disponible : consensus calculé automatiquement", c && c.status === "published" && c.sources.join(",") === "germysoft-stats,openai", JSON.stringify(c?.sources));
+ok("moyenne pondérée (poids égaux sans historique)", Math.abs(c.probabilities.home - 0.475) < 1e-9 && Math.abs(c.probabilities.draw - 0.275) < 1e-9 && Math.abs(c.probabilities.away - 0.25) < 1e-9, JSON.stringify(c.probabilities));
+ok("poids égaux signalés, avec la base de chaque poids", c.payload.weights.every((w) => Math.abs(w.weight - 0.5) < 1e-12) && c.payload.weights[1].basis === "égal");
+ok("désaccord et confiance renseignés", c.disagreement_level === "modéré" && c.confidence === "modérée", `${c.disagreement_index} ${c.disagreement_level} ${c.confidence}`);
+ok("comparaison au marché (bookmakers complets, sans marge)", c.payload.market && Math.abs(c.payload.market.probabilities.home + c.payload.market.probabilities.draw + c.payload.market.probabilities.away - 1) < 1e-9, JSON.stringify(c.payload.market));
+ok("plus/moins 2,5 : une seule source → pas de consensus", c.payload.over25 === null);
+ok("prédictions de consensus : 1X2 uniquement", (await consPreds(m.id)) === 3);
+const cp = (await q("select * from public.predictions where match_id=$1 and kind='consensus' and selection='home'", [m.id])).rows[0];
+const bestHome = Number((await q("select max(o.odds) b from (select distinct on (bookmaker) odds from public.odds_snapshots where match_id=$1 and market='FT_1X2' and selection='home' order by bookmaker, observed_at desc) o", [m.id])).rows[0].b);
+ok("prédiction de consensus : sources, version, meilleure cote, espérance", cp.models_used.join(",") === "germysoft-stats,openai" && cp.engine_version === "gs-consensus-6.0.0" && Number(cp.odds_observed) === bestHome && Math.abs(Number(cp.expected_value) - (0.475 * bestHome - 1)) < 1e-4, JSON.stringify({ m: cp.models_used, o: cp.odds_observed, ev: cp.expected_value, bestHome }));
+ok("prédiction de consensus : poids et entrées horodatées conservés", cp.consensus.weights.length === 2 && cp.inputs_snapshot.inputs.length === 2 && cp.inputs_snapshot.inputs[1].at);
+await expectError("prédiction de consensus immuable", () => q("update public.predictions set kind='engine' where id=$1", [cp.id]), "rétroactivement");
+
+const n0 = await consensusCount(m.id);
+await ingest([output(0.50)]);
+ok("estimations inchangées : aucun nouvel enregistrement", (await consensusCount(m.id)) === n0 && (await consPreds(m.id)) === 3);
+await ingest([output(0.56)]);
+ok("le moteur bouge : nouveau consensus et nouveau jeu de prédictions (≥ 2 pts)", (await consensusCount(m.id)) === n0 + 1 && (await consPreds(m.id)) === 6);
+await ingest([output(0.565)]);
+ok("variation de 0,25 pt : consensus historisé, sans nouvelle prédiction", (await consensusCount(m.id)) === n0 + 2 && (await consPreds(m.id)) === 6);
+
+// 3. Recalcul automatique après une analyse IA (divergence expliquée)
+await q("update public.analysis_runs set started_at = now() - interval '11 minutes' where kind='ai' and status='running'");
+const bc = (await q("select public.ai_begin_analysis($1, null, 'cron', true) r", [m.id])).rows[0].r;
+ok("nouvelle analyse IA réservée", bc.ok === true, JSON.stringify(bc));
+const divergent = { probabilities: { home: 0.3, draw: 0.3, away: 0.4 }, over25: 0.6, bttsYes: null, confidence: "low", keyFactors: ["L'équipe à l'extérieur reste sur cinq victoires.", "Cotes en baisse pour l'extérieur.", "Troisième facteur."], risks: ["x"], dataUsed: ["forme_recente"], missingData: [], summary: "Synthèse de test suffisamment longue." };
+await q("select public.ai_finish_analysis($1, 'gs-ai-prompt-test', $2::jsonb, '[]')", [bc.analysis_run_id, JSON.stringify([{ provider: "anthropic", model: "claude-sonnet-5-5", status: "success", analysis: divergent, warnings: [], latency_ms: 3000, attempts: 1 }])]);
+c = await consensusOf(m.id);
+ok("analyse IA terminée : consensus recalculé avec trois sources", c.sources.join(",") === "germysoft-stats,openai,anthropic", JSON.stringify(c.sources));
+const dv = c.payload.divergences.find((d) => d.source === "anthropic");
+ok("divergence expliquée par les facteurs de l'IA (2 premiers)", dv && dv.selection === "home" && dv.diffPoints < -8 && dv.factors.length === 2 && dv.factors[0].includes("cinq victoires"), JSON.stringify(c.payload.divergences));
+ok("sources modifiées : nouveau jeu (1X2 + plus/moins 2,5)", (await consPreds(m.id)) === 11);
+ok("plus/moins 2,5 : deux sources → consensus", c.payload.over25 !== null && (await q("select count(*)::int n from public.predictions where match_id=$1 and kind='consensus' and market='OU_2.5'", [m.id])).rows[0].n === 2);
+
+// 4. Moteur non publié : pas de consensus
+await ingest([output(0.5, { status: "insufficient_data", probabilities: null, reason: "Historique insuffisant" })], "partial", 3);
+c = await consensusOf(m.id);
+ok("moteur non publié : consensus « insuffisant » avec motif", c.status === "insufficient" && c.reason.includes("historique insuffisant") && c.probabilities === null, c.reason);
+ok("aucune prédiction de consensus sans moteur", (await consPreds(m.id)) === 11);
+await ingest([output(0.565)]);
+
+// 5. Performance mesurée sur des rencontres réglées (estimations antérieures au coup d'envoi)
+const fm = (await q(`insert into public.matches (sport_id, competition_id, home_team_id, away_team_id, kickoff_at, status, home_score, away_score)
+  select sport_id, competition_id, home_team_id, away_team_id, now() - interval '2 days', 'finished', 2, 1 from public.matches where id=$1 returning id`, [m.id])).rows[0].id;
+const er = (await q("select id from public.engine_runs limit 1")).rows[0].id;
+await q("insert into public.engine_outputs (match_id, engine_run_id, engine_version, status, probabilities, created_at) values ($1,$2,'t','published','{\"home\":0.5,\"draw\":0.3,\"away\":0.2}', now() - interval '3 days')", [fm, er]);
+await q("insert into public.engine_outputs (match_id, engine_run_id, engine_version, status, probabilities, created_at) values ($1,$2,'t','published','{\"home\":0.1,\"draw\":0.3,\"away\":0.6}', now() - interval '1 day')", [fm, er]);
+const far = (await q("insert into public.analysis_runs (match_id, kind, status) values ($1,'ai','done') returning id", [fm])).rows[0].id;
+await q("insert into public.ai_outputs (analysis_run_id, match_id, provider, model, prompt_version, status, analysis, created_at) values ($1,$2,'openai','m','p','success',$3, now() - interval '3 days')",
+  [far, fm, JSON.stringify({ ...divergent, probabilities: { home: 0.7, draw: 0.2, away: 0.1 } })]);
+ok("rencontre terminée : aucun consensus recalculé après coup", (await consensusCount(fm)) === 0);
+await q("select private.refresh_source_performance()");
+const perf = Object.fromEntries((await q("select * from public.source_performance")).rows.map((r) => [r.source, r]));
+ok("performance : 5 lignes (sources + consensus)", Object.keys(perf).length === 5);
+ok("moteur : estimation postérieure au coup d'envoi ignorée", perf["germysoft-stats"].n_settled === 1 && Math.abs(perf["germysoft-stats"].log_loss - -Math.log(0.5)) < 1e-9, JSON.stringify(perf["germysoft-stats"]));
+ok("OpenAI : log loss, Brier et écart apparié au moteur", perf.openai.n_paired === 1 && Math.abs(perf.openai.delta_log_loss - (-Math.log(0.7) + Math.log(0.5))) < 1e-9 && Math.abs(perf.openai.brier - (0.09 + 0.04 + 0.01)) < 1e-9, JSON.stringify(perf.openai));
+ok("source sans historique : n = 0, aucune valeur inventée", perf.deepseek.n_settled === 0 && perf.deepseek.log_loss === null && perf.deepseek.delta_log_loss === null);
+c = await consensusOf(m.id);
+ok("historique trop court : poids toujours égaux", c.payload.weights.find((w) => w.source === "openai").basis === "égal" && c.payload.weights.find((w) => w.source === "openai").nPaired === 0);
+await q("update public.source_performance set n_paired = 200, delta_log_loss = -0.05 where source = 'openai'");
+await q("update public.source_performance set n_paired = 200, delta_log_loss = 0.05 where source = 'anthropic'");
+const rr = (await q("select private.refresh_consensus($1) r", [m.id])).rows[0].r;
+c = await consensusOf(m.id);
+const W = Object.fromEntries(c.payload.weights.map((w) => [w.source, w]));
+ok("performance suffisante : poids selon la performance", rr.action === "inserted" && W.openai.basis === "performance" && W.openai.weight > W["germysoft-stats"].weight && W.anthropic.weight < W["germysoft-stats"].weight, JSON.stringify(c.payload.weights.map((w) => [w.source, w.weight.toFixed(3)])));
+
+// 6. Une erreur du consensus n'empêche jamais l'enregistrement du moteur
+await q("update public.app_settings set value = jsonb_set(value, '{tau}', '0') where key='consensus'");
+const nBad = await consensusCount(m.id);
+const gBad = (await ingest([output(0.40)])).rows[0].r;
+ok("consensus en erreur : exécution du moteur tout de même enregistrée", gBad.published === 1 && (await consensusCount(m.id)) === nBad, JSON.stringify(gBad));
+await q("update public.app_settings set value = jsonb_set(value, '{tau}', '0.05') where key='consensus'");
+
+// 7. Droits
+await as(B, async () => {
+  ok("Premium : lit le consensus", (await q("select count(*)::int n from public.latest_consensus")).rows[0].n >= 1);
+  ok("Premium : lit les prédictions de consensus", (await q("select count(*)::int n from public.predictions where kind='consensus'")).rows[0].n >= 9);
+  ok("Premium : lit la performance des sources", (await q("select count(*)::int n from public.source_performance")).rows[0].n === 5);
+  await expectError("Premium : recalcul réservé aux administrateurs", () => q("select public.admin_recompute_consensus()"), "administrateurs");
+  await expectError("Premium : réglages réservés aux administrateurs", () => q(`select public.admin_set_consensus_settings('{"tau":0.1}')`), "administrateurs");
+  await expectError("utilisateur : calcul interne inaccessible", () => q("select private.refresh_consensus($1)", [m.id]), "permission denied");
+  await expectError("utilisateur : écriture du consensus interdite", () => q("delete from public.consensus_outputs"), "permission denied");
+});
+await as(S, async () => {
+  ok("Starter : consensus masqué", (await q("select count(*)::int n from public.consensus_outputs")).rows[0].n === 0);
+  ok("Starter : prédictions du moteur visibles, pas celles du consensus", (await q("select count(*)::int n from public.predictions where kind='consensus'")).rows[0].n === 0 && (await q("select count(*)::int n from public.predictions where kind='engine'")).rows[0].n > 0);
+  ok("Starter : performance des sources visible (transparence)", (await q("select count(*)::int n from public.source_performance")).rows[0].n === 5);
+});
+await as(null, async () => await expectError("visiteur : consensus inaccessible", () => q("select * from public.latest_consensus"), "permission denied"));
+
+await q("insert into public.user_roles (user_id, role) values ($1, 'admin')", [A]);
+await as(A, async () => {
+  const s1 = (await q(`select public.admin_set_consensus_settings('{"minPairedMatches":40,"divergencePoints":10}') r`)).rows[0].r;
+  ok("admin : réglages du consensus fusionnés", s1.minPairedMatches === 40 && s1.divergencePoints === 10 && s1.tau === 0.05, JSON.stringify(s1));
+  await expectError("réglage inconnu refusé", () => q(`select public.admin_set_consensus_settings('{"poids_gpt":0.9}')`), "inconnu");
+  await expectError("température hors bornes refusée", () => q(`select public.admin_set_consensus_settings('{"tau":0}')`), "Température");
+  await expectError("valeur non numérique refusée", () => q(`select public.admin_set_consensus_settings('{"windowDays":"180"}')`), "numériques");
+  const rc = (await q("select public.admin_recompute_consensus() r")).rows[0].r;
+  ok("admin : recalcul (performance puis rencontres à venir)", rc.matches >= 1 && typeof rc.published === "number", JSON.stringify(rc));
+  ok("recalcul journalisé", (await q("select count(*)::int n from public.audit_logs where action like 'consensus.%'")).rows[0].n === 2);
+});
+await q("delete from public.user_roles where user_id=$1", [A]);
+
 console.log("\nSecret des tâches planifiées");
 const secret = (await q("select value from private.app_secrets where name='cron_secret'")).rows[0].value;
 ok("secret généré (64 caractères hexadécimaux)", /^[0-9a-f]{64}$/.test(secret));

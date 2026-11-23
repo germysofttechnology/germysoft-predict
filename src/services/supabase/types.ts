@@ -97,6 +97,42 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      consensus_outputs: {
+        Row: {
+          id: string;
+          match_id: string;
+          version: string;
+          status: "published" | "insufficient";
+          reason: string | null;
+          sources: string[];
+          probabilities: Json | null;
+          disagreement_index: number | null;
+          disagreement_level: string | null;
+          confidence: string | null;
+          payload: Json;
+          signature: string;
+          predictions_inserted: number;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      source_performance: {
+        Row: {
+          source: string;
+          window_days: number;
+          n_settled: number;
+          log_loss: number | null;
+          brier: number | null;
+          n_paired: number;
+          delta_log_loss: number | null;
+          computed_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       app_settings: {
         Row: { key: string; value: Json; updated_at: string };
         Insert: never;
@@ -934,6 +970,10 @@ export type Database = {
       };
     };
     Views: {
+      latest_consensus: {
+        Row: Database["public"]["Tables"]["consensus_outputs"]["Row"];
+        Relationships: [];
+      };
       latest_engine_outputs: {
         Row: Database["public"]["Tables"]["engine_outputs"]["Row"];
         Relationships: [];
@@ -947,6 +987,8 @@ export type Database = {
       admin_set_engine_model: { Args: { _id: string; _enabled: boolean }; Returns: undefined };
       admin_set_ai_provider: { Args: { _provider: string; _model: string; _settings: Json }; Returns: Json };
       admin_set_ai_settings: { Args: { _settings: Json }; Returns: Json };
+      admin_set_consensus_settings: { Args: { _settings: Json }; Returns: Json };
+      admin_recompute_consensus: { Args: Record<string, never>; Returns: Json };
       admin_set_plan: {
         Args: { _period_end?: string; _plan: Database["public"]["Enums"]["plan_tier"]; _target: string };
         Returns: undefined;

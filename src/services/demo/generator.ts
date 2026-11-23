@@ -13,7 +13,10 @@ import { footballMarkets } from "@/lib/stats/poisson";
 import { formatOdds } from "@/lib/format";
 import { bookmakerMargin, oddsWithMargin, removeMarginProportional } from "@/lib/stats/odds";
 import { argmax, brierScore, mean } from "@/lib/stats/metrics";
-import { disagreementLevel, median, spread, weightedMean } from "@/lib/stats/consensus";
+import { computeConsensus } from "@/lib/stats/consensus";
+import { consensusSummary } from "@/services/data/consensusView";
+import { demoAiAnalyses } from "./aiDemo";
+import type { ConsensusInput } from "@/types/consensus";
 import { between, hashSeed, mulberry32, normal, samplePoisson, type Rng } from "@/lib/stats/rng";
 import {
   type AnalysisRun,
@@ -37,14 +40,6 @@ import { bestValueFromEngine, engineNote, statsFromEngine } from "@/services/dat
 
 const SELECTIONS: Selection1X2[] = ["home", "draw", "away"];
 const DEMO_BOOKMAKERS = ["Bookmaker A (démo)", "Bookmaker B (démo)", "Bookmaker C (démo)"];
-
-/** Poids de démonstration. En production : calibrés sur performances hors échantillon (Phase 6/9). */
-const DEMO_WEIGHTS: Record<ModelSource, number> = {
-  "germysoft-stats": 0.4,
-  openai: 0.2,
-  anthropic: 0.2,
-  deepseek: 0.2,
-};
 
 const FIELD_AVAILABILITY: Record<DataField, number> = {
   classement: 1,
@@ -197,33 +192,13 @@ export function generateDemoDay(day: Date, now: Date = new Date()): DemoDay {
           }))
         : [];
 
-      const allEstimates = statsProbs ? [{ source: "germysoft-stats" as ModelSource, probabilities: statsProbs }, ...aiEstimates] : [];
-
-      let consensus: MatchInsight["consensus"] = null;
-      if (allEstimates.length) {
-        const agg = SELECTIONS.map((s) =>
-          weightedMean(allEstimates.map((e) => ({ model: e.source, probability: e.probabilities[s], weight: DEMO_WEIGHTS[e.source] }))),
-        );
-        const selection = SELECTIONS[argmax(agg)];
-        const values = allEstimates.map((e) => e.probabilities[selection]);
-        const d = disagreementLevel(values);
-        consensus = {
-          selection,
-          probability: agg[argmax(agg)],
-          median: median(values),
-          spread: spread(values),
-          disagreementIndex: d.index,
-          disagreementLevel: d.level,
-        };
-      }
-
       const marketProbabilities: OneXTwo | null = odds ? fromVec(removeMarginProportional([odds.home, odds.draw, odds.away])) : null;
 
       // Statut selon l'heure courante
       const elapsedMin = (now.getTime() - kickoff.getTime()) / 60_000;
       const status = elapsedMin < 0 ? "scheduled" : elapsedMin < 110 ? "live" : "finished";
 
-      insights.push({
+      const insight: MatchInsight = {
         match: {
           id,
           sport: "football",
@@ -239,13 +214,53 @@ export function generateDemoDay(day: Date, now: Date = new Date()): DemoDay {
         statsNote: stats ? undefined : engineNote(analysis, "Données insuffisantes pour le moteur statistique."),
         engine: analysis,
         aiEstimates,
-        consensus,
+        consensus: null,
         odds,
         openingOdds,
         marketProbabilities,
         bookmakerMargin: odds ? bookmakerMargin([odds.home, odds.draw, odds.away]) : null,
         bestValue: bestValueFromEngine(analysis),
-      });
+      };
+
+      // Consensus calculé par le vrai algorithme ; aucun historique réglé en démo : poids égaux
+      if (aiEstimates.length) {
+        const ai = demoAiAnalyses(insight);
+        const inputs: ConsensusInput[] = [
+          ...(stats && analysis
+            ? [
+                {
+                  source: "germysoft-stats" as ModelSource,
+                  probabilities: stats.probabilities,
+                  over25: stats.over25,
+                  bttsYes: stats.bttsYes,
+                  at: analysis.generatedAt,
+                  model: analysis.engineVersion,
+                  factors: [],
+                },
+              ]
+            : []),
+          ...(["openai", "anthropic", "deepseek"] as const).flatMap((p) => {
+            const r = ai.providers[p].success;
+            return r?.analysis
+              ? [
+                  {
+                    source: p as ModelSource,
+                    probabilities: r.analysis.probabilities,
+                    over25: r.analysis.over25,
+                    bttsYes: r.analysis.bttsYes,
+                    at: r.createdAt,
+                    model: r.model,
+                    factors: r.analysis.keyFactors,
+                  },
+                ]
+              : [];
+          }),
+        ];
+        const detail = computeConsensus(inputs, [], { engineUncertainty: analysis?.uncertainty?.level ?? null, market: marketProbabilities });
+        insight.consensusDetail = { ...detail, createdAt };
+        insight.consensus = consensusSummary(detail);
+      }
+      insights.push(insight);
     });
   }
 

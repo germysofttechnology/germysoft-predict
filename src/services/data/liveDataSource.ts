@@ -6,6 +6,7 @@ import { buildDashboard, buildInsights, type MatchRow, type OddsRow } from "./li
 import { type EngineOutputRow, parseEngineOutput, withEngine } from "./engineView";
 import { type AiOutputRow, AiRequestError, aiEstimatesFrom, groupAiOutputs } from "./aiView";
 import type { AiProvider, AiRequestResult } from "@/types/ai";
+import { type ConsensusRow, consensusSummary, parseConsensus, parseConsensusSettings, parsePerformance, type PerformanceRow } from "./consensusView";
 
 /**
  * Source de données réelle (Supabase).
@@ -54,6 +55,14 @@ async function fetchAiOutputs(matchIds: string[]): Promise<AiOutputRow[]> {
   return (data ?? []) as AiOutputRow[];
 }
 
+/** Dernier consensus par rencontre (offres Premium et plus : la RLS ne renvoie rien aux autres). */
+async function fetchConsensus(matchIds: string[]): Promise<ConsensusRow[]> {
+  if (!supabase || !matchIds.length) return [];
+  const { data, error } = await supabase.from("latest_consensus").select("match_id, status, payload, created_at").in("match_id", matchIds);
+  if (error) throw new Error(`Lecture du consensus impossible : ${error.message}`);
+  return (data ?? []) as ConsensusRow[];
+}
+
 async function fetchDay(day: Date): Promise<MatchInsight[]> {
   if (!supabase) return [];
   const start = new Date(day);
@@ -94,14 +103,15 @@ async function fetchDay(day: Date): Promise<MatchInsight[]> {
     if (e3) throw new Error(`Lecture des sorties du moteur impossible : ${e3.message}`);
     (eo ?? []).forEach((r) => engine.set(r.match_id, r as EngineOutputRow));
   }
-  const ai = groupAiOutputs(
-    await fetchAiOutputs(rows.map((r) => r.id)),
-    rows.map((r) => r.id),
-  );
+  const ids = rows.map((r) => r.id);
+  const [aiRows, consensusRows] = await Promise.all([fetchAiOutputs(ids), fetchConsensus(ids)]);
+  const ai = groupAiOutputs(aiRows, ids);
+  const consensus = new Map(consensusRows.map((r) => [r.match_id, parseConsensus(r)]));
   return buildInsights(rows, odds, STATS_PENDING_NOTE).map((i) => {
     const row = engine.get(i.match.id);
     const withStats = withEngine(i, row ? parseEngineOutput(row) : null, STATS_PENDING_NOTE);
-    return { ...withStats, aiEstimates: aiEstimatesFrom(ai[i.match.id]) };
+    const detail = consensus.get(i.match.id) ?? null;
+    return { ...withStats, aiEstimates: aiEstimatesFrom(ai[i.match.id]), consensus: consensusSummary(detail), consensusDetail: detail };
   });
 }
 
@@ -165,6 +175,20 @@ export const liveDataSource: DataSource = {
   async getAiAnalyses(insights) {
     const ids = insights.map((i) => i.match.id);
     return groupAiOutputs(await fetchAiOutputs(ids), ids);
+  },
+  async getConsensusMethod() {
+    if (!supabase) throw new Error(NOT_CONFIGURED.reason);
+    const [perf, settings] = await Promise.all([
+      supabase.from("source_performance").select("*"),
+      supabase.from("app_settings").select("value").eq("key", "consensus").maybeSingle(),
+    ]);
+    if (perf.error) throw new Error(`Lecture de la performance des sources impossible : ${perf.error.message}`);
+    if (settings.error) throw new Error(`Lecture des réglages du consensus impossible : ${settings.error.message}`);
+    return {
+      performance: parsePerformance((perf.data ?? []) as PerformanceRow[]),
+      settings: parseConsensusSettings(settings.data?.value),
+      fictional: false,
+    };
   },
   async requestAiAnalysis(matchId, options) {
     if (!supabase) throw new AiRequestError(NOT_CONFIGURED.reason, "not_configured");

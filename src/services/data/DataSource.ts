@@ -1,4 +1,5 @@
 import type { AiRequestResult, MatchAiAnalyses } from "@/types/ai";
+import type { ConsensusMethod } from "./consensusView";
 import type { AppNotification, DashboardData, MatchInsight, ProviderStatus } from "@/types/domain";
 
 /**
@@ -19,6 +20,8 @@ export interface DataSource {
   getAiAnalyses(insights: readonly MatchInsight[]): Promise<Record<string, MatchAiAnalyses>>;
   /** Demande une analyse IA (Edge Function ai-orchestrator, soumise au quota de l'offre). */
   requestAiAnalysis(matchId: string, options?: { force?: boolean }): Promise<AiRequestResult>;
+  /** Méthode du consensus : performance mesurée des sources et réglages. */
+  getConsensusMethod(): Promise<ConsensusMethod>;
 }
 
 /** Retourné quand une fonctionnalité dépend d'une configuration absente. */

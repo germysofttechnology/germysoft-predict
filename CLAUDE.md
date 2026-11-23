@@ -29,6 +29,7 @@ Pile : React 18 + TypeScript strict + Vite + Tailwind 3 (shadcn/ui) + TanStack Q
 14. Une fréquence simulée n'est jamais présentée comme une probabilité garantie ; une espérance positive n'est jamais présentée comme un gain.
 15. Les IA passent exclusivement par l'Edge Function `ai-orchestrator` : contexte construit en base (`ai_match_context`, aucune donnée externe), sortie validée par `ANALYSIS_SCHEMA` + `validateAnalysis` (somme 1X2, plafond 95 %, aucune formulation de certitude), une seule nouvelle tentative pour les erreurs transitoires. Toute évolution du prompt change `PROMPT_VERSION`.
 16. Le détail technique des erreurs IA reste dans `ai_calls` (administrateurs) ; `ai_outputs` ne contient que des messages destinés aux utilisateurs. Le coût n'est calculé qu'à partir des tarifs saisis par un administrateur, jamais estimé.
+17. Le consensus fait foi en SQL (`private.consensus_compute`) ; `src/lib/stats/consensus.ts` en est la copie pour la démo. Toute modification de la méthode se fait dans les deux, avec régénération et vérification de `supabase/tests/consensus_vectors.json` (testé côté Vitest et côté PGlite). Aucun poids n'est fixé à la main : seule la performance mesurée sur des rencontres réglées les fait varier.
 
 ## Design
 - Sombre par défaut ; tokens dans `src/index.css` et `tailwind.config.ts`.

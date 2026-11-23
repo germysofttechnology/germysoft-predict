@@ -53,3 +53,9 @@ export function useAiAnalyses(insights: readonly MatchInsight[] | undefined, ena
     enabled: enabled && ids.length > 0,
   });
 }
+
+/** Méthode du consensus (performance mesurée des sources, réglages). */
+export function useConsensusMethod(enabled = true) {
+  const source = useDataSource();
+  return useQuery({ queryKey: ["consensus-method", source.kind], queryFn: () => source.getConsensusMethod(), enabled });
+}

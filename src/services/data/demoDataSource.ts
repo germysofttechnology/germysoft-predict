@@ -1,6 +1,8 @@
 import { generateDemoDay, type DemoDay } from "@/services/demo/generator";
 import { demoAiAnalyses } from "@/services/demo/aiDemo";
 import { AiRequestError } from "./aiView";
+import { parsePerformance } from "./consensusView";
+import { DEFAULT_CONSENSUS_SETTINGS } from "@/types/consensus";
 import type { DataSource } from "./DataSource";
 import { AI_PROVIDERS_NOT_CONFIGURED, enforceHonestStatus } from "./providerStatus";
 
@@ -43,6 +45,10 @@ export const demoDataSource: DataSource = {
   },
   async getAiAnalyses(insights) {
     return Object.fromEntries(insights.map((i) => [i.match.id, demoAiAnalyses(i)]));
+  },
+  async getConsensusMethod() {
+    // Aucune rencontre réglée avec des analyses IA en démo : poids égaux, rien d'inventé
+    return { performance: parsePerformance([]), settings: DEFAULT_CONSENSUS_SETTINGS, fictional: true };
   },
   async requestAiAnalysis() {
     throw new AiRequestError(

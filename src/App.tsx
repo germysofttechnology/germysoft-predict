@@ -24,6 +24,7 @@ import Admin from "@/pages/Admin";
 import AllMatches from "@/pages/AllMatches";
 import DeepAnalysis from "@/pages/DeepAnalysis";
 import AiPredictions from "@/pages/AiPredictions";
+import Consensus from "@/pages/Consensus";
 import NotFound from "@/pages/NotFound";
 
 const queryClient = new QueryClient({
@@ -39,6 +40,7 @@ const IMPLEMENTED: Record<string, () => JSX.Element | null> = {
   "/matchs-du-jour": MatchesToday,
   "/matchs": AllMatches,
   "/predictions": AiPredictions,
+  "/consensus": Consensus,
   "/analyse": DeepAnalysis,
   "/favoris": Favorites,
   "/notifications": NotificationsPage,
