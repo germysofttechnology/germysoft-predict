@@ -1,4 +1,5 @@
 import { supabase } from "@/services/supabase/client";
+import type { Json } from "@/services/supabase/types";
 import type { AppNotification, MatchInsight, ModelSource, ProviderStatus } from "@/types/domain";
 import type { DataSource, SetupRequired } from "./DataSource";
 import { AI_PROVIDERS_NOT_CONFIGURED, enforceHonestStatus } from "./providerStatus";
@@ -6,6 +7,7 @@ import { buildDashboard, buildInsights, type MatchRow, type OddsRow } from "./li
 import { type EngineOutputRow, parseEngineOutput, withEngine } from "./engineView";
 import { type AiOutputRow, AiRequestError, aiEstimatesFrom, groupAiOutputs } from "./aiView";
 import type { AiProvider, AiRequestResult } from "@/types/ai";
+import { ComboRequestError, type ComboOddsRow, type GenerateResponse, parseSaved, type SavedRow, type SimulateResponse } from "./combosView";
 import { type ConsensusRow, consensusSummary, parseConsensus, parseConsensusSettings, parsePerformance, type PerformanceRow } from "./consensusView";
 
 /**
@@ -115,6 +117,28 @@ async function fetchDay(day: Date): Promise<MatchInsight[]> {
   });
 }
 
+/** Marchés décidés par le score final, seuls utilisables par le générateur. */
+const COMBO_MARKETS = ["FT_1X2", "DC", "BTTS", "CS", "TEAM_GOALS_HOME", "TEAM_GOALS_AWAY", "OU_0.5", "OU_1.5", "OU_2.5", "OU_3.5", "OU_4.5"];
+
+async function invokeCombinator<T>(body: Record<string, unknown>): Promise<T> {
+  if (!supabase) throw new ComboRequestError(NOT_CONFIGURED.reason, "not_configured");
+  const { data, error } = await supabase.functions.invoke("combinator", { body });
+  if (error) {
+    let message = error.message;
+    let reason: string | null = null;
+    try {
+      const ctx = (error as { context?: Response }).context;
+      const b = ctx ? await ctx.json() : null;
+      if (b?.error) message = b.error;
+      if (typeof b?.reason === "string") reason = b.reason;
+    } catch {
+      /* corps illisible : message d'origine conservé */
+    }
+    throw new ComboRequestError(message, reason);
+  }
+  return data as T;
+}
+
 async function hasConnectedSportsProvider(): Promise<boolean> {
   if (!supabase) return false;
   const { data, error } = await supabase.from("provider_status").select("id").eq("kind", "sports_data").eq("state", "connected").limit(1);
@@ -189,6 +213,61 @@ export const liveDataSource: DataSource = {
       settings: parseConsensusSettings(settings.data?.value),
       fictional: false,
     };
+  },
+  async getComboOdds(insights) {
+    const ids = insights.map((i) => i.match.id);
+    if (!supabase || !ids.length) return {};
+    const { data, error } = await supabase
+      .from("odds_snapshots")
+      .select("match_id, market, selection, bookmaker, odds, observed_at")
+      .in("match_id", ids)
+      .in("market", COMBO_MARKETS)
+      .order("observed_at", { ascending: false })
+      .limit(20_000);
+    if (error) throw new Error(`Lecture des cotes impossible : ${error.message}`);
+    const out: Record<string, ComboOddsRow[]> = {};
+    for (const r of data ?? [])
+      (out[r.match_id] ??= []).push({
+        market: r.market,
+        selection: r.selection,
+        bookmaker: r.bookmaker,
+        odds: Number(r.odds),
+        observed_at: r.observed_at,
+      });
+    return out;
+  },
+  async generateCombinations(request) {
+    const d = await invokeCombinator<Omit<GenerateResponse, "local">>({ job: "generate", request });
+    return { ...d, skipped: d.skipped ?? [], quota: d.quota ?? null, local: false };
+  },
+  async simulateCombination(request) {
+    const d = await invokeCombinator<Omit<SimulateResponse, "local">>({ job: "simulate", request });
+    return { ...d, quota: d.quota ?? null, local: false };
+  },
+  async getSavedCombinations() {
+    if (!supabase) return [];
+    const { data, error } = await supabase
+      .from("saved_combinations")
+      .select("id, name, legs, snapshot, created_at")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) throw new Error(`Lecture des combinaisons enregistrées impossible : ${error.message}`);
+    return ((data ?? []) as SavedRow[]).map(parseSaved);
+  },
+  async saveCombination(name, legs, snapshot) {
+    if (!supabase) throw new ComboRequestError(NOT_CONFIGURED.reason, "not_configured");
+    const { data, error } = await supabase.rpc("save_combination", {
+      _name: name,
+      _legs: legs as unknown as Json,
+      _snapshot: snapshot as unknown as Json,
+    });
+    if (error) throw new ComboRequestError(error.message, error.code ?? null);
+    return data as string;
+  },
+  async deleteSavedCombination(id) {
+    if (!supabase) throw new ComboRequestError(NOT_CONFIGURED.reason, "not_configured");
+    const { error } = await supabase.from("saved_combinations").delete().eq("id", id);
+    if (error) throw new ComboRequestError(error.message);
   },
   async requestAiAnalysis(matchId, options) {
     if (!supabase) throw new AiRequestError(NOT_CONFIGURED.reason, "not_configured");

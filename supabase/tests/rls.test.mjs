@@ -554,6 +554,96 @@ await as(A, async () => {
 });
 await q("delete from public.user_roles where user_id=$1", [A]);
 
+console.log("\nPhase 7 : combinaisons et simulateur");
+const [t1, t2] = (await q("select id from public.teams order by name limit 2")).rows.map((r) => r.id);
+const compId = (await q("select id from public.competitions where code='eng-premier-league'")).rows[0].id;
+const newMatch = async (offset, status = "scheduled") => (await q(`insert into public.matches (sport_id, competition_id, home_team_id, away_team_id, kickoff_at, status, data_quality)
+  values ('football', $1, $2, $3, now() + $4::interval, $5, '{"score": 64}') returning id`, [compId, t1, t2, offset, status])).rows[0].id;
+const cm = await newMatch("2 days");
+const cmPast = await newMatch("-1 day");
+const cmNoEngine = await newMatch("3 days");
+const engineRun = (await q("select id from public.engine_runs limit 1")).rows[0].id;
+await q(`insert into public.engine_outputs (match_id, engine_run_id, engine_version, status, probabilities, uncertainty_level, payload)
+  values ($1, $2, 'gs-test', 'published', '{"home":0.5,"draw":0.25,"away":0.25}', 'modérée', $3::jsonb)`,
+  [cm, engineRun, JSON.stringify({ expectedGoals: { home: 1.6, away: 1.0 }, scoreMatrix: { goals: 1, cells: [[0.3, 0.2], [0.3, 0.2]], other: 0 }, internals: { secret: true } })]);
+await q(`insert into public.odds_snapshots (match_id, market, selection, bookmaker, odds, observed_at, source) values
+  ($1,'FT_1X2','home','bk1',2.0,now() - interval '2 hours','test'), ($1,'FT_1X2','home','bk1',2.2,now() - interval '1 hour','test'),
+  ($1,'FT_1X2','home','bk2',2.1,now(),'test'), ($1,'OU_2.5','over','bk1',1.9,now(),'test'), ($1,'HT_1X2','home','bk1',2.9,now(),'test'),
+  ($1,'AH','home','bk1',1.95,now(),'test')`, [cm]);
+const ci = (await q("select public.combinator_inputs($1::uuid[]) r", [[cm, cmPast, cmNoEngine, "00000000-0000-4000-8000-000000000000"]])).rows[0].r;
+ok("entrées : seulement les rencontres à venir (passée et inconnue écartées)", ci.length === 2 && ci.every((x) => x.matchId !== cmPast), JSON.stringify(ci.map((x) => x.matchId)));
+const ce = ci.find((x) => x.matchId === cm);
+ok("entrées : matrice publiée, buts attendus, qualité et noms", ce.engine.status === "published" && ce.engine.scoreMatrix.cells.length === 2 && ce.engine.expectedGoals.home === 1.6 && ce.dataQuality === 64 && ce.home && ce.competition, JSON.stringify(ce.engine));
+ok("entrées : le reste de la sortie du moteur n'est pas transmis", !JSON.stringify(ce).includes("secret"));
+const fh = ce.oddsRows.filter((r) => r.market === "FT_1X2" && r.selection === "home");
+ok("entrées : dernière cote de chaque bookmaker", fh.length === 2 && fh.find((r) => r.bookmaker === "bk1").odds === 2.2, JSON.stringify(fh));
+ok("entrées : marchés non décidés par le score final exclus", !ce.oddsRows.some((r) => ["HT_1X2", "AH"].includes(r.market)) && ce.oddsRows.some((r) => r.market === "OU_2.5"));
+ok("entrées : rencontre sans moteur transmise sans matrice", ci.find((x) => x.matchId === cmNoEngine).engine === null);
+await expectError("entrées : 31 rencontres refusées", () => q("select public.combinator_inputs($1::uuid[])", [Array.from({ length: 31 }, () => cm)]), "30 rencontres");
+ok("entrées : liste vide", (await q("select public.combinator_inputs('{}'::uuid[]) r")).rows[0].r.length === 0);
+
+const reserve = async (uid, job, it = null) => (await q("select public.combinator_reserve($1, $2, $3) r", [uid, job, it])).rows[0].r;
+const ra = await reserve(A, "generate");
+ok("quota : auto-exclusion active → génération refusée", ra.allowed === false && ra.reason === "self_excluded", JSON.stringify(ra));
+const rf = [];
+for (let i = 0; i < 4; i++) rf.push((await reserve(F, "generate")).allowed);
+ok("quota : Free, 3 générations puis refus", JSON.stringify(rf) === "[true,true,true,false]", JSON.stringify(rf));
+const rs = await reserve(S, "generate");
+ok("quota : Starter, génération comptée (19 restantes)", rs.allowed === true && rs.remaining === 19, JSON.stringify(rs));
+const rs2 = await reserve(S, "simulate", 50000);
+ok("quota : Starter limité à 10 000 tirages", rs2.allowed === false && rs2.reason === "iterations_exceeded" && rs2.max_iterations === 10000, JSON.stringify(rs2));
+ok("quota : refus de tirages sans consommation", (await q("select coalesce(sum(used),0)::int n from public.usage_counters where user_id=$1 and metric='simulations_per_day'", [S])).rows[0].n === 0);
+const rs3 = await reserve(S, "simulate", 10000);
+ok("quota : Starter, simulation de 10 000 tirages acceptée", rs3.allowed === true && rs3.max_iterations === 10000 && rs3.remaining === 19, JSON.stringify(rs3));
+ok("quota : Premium jusqu'à 50 000 tirages", (await reserve(B, "simulate", 50000)).allowed === true && (await reserve(B, "simulate", 100000)).reason === "iterations_exceeded");
+ok("quota : moins de 1 000 tirages refusé", (await reserve(B, "simulate", 500)).reason === "iterations_exceeded");
+await q("insert into public.user_roles (user_id, role) values ($1, 'admin')", [F]);
+ok("quota : administrateur jusqu'à 100 000 tirages", (await reserve(F, "simulate", 100000)).allowed === true);
+await q("delete from public.user_roles where user_id=$1", [F]);
+await expectError("quota : tâche inconnue refusée", () => reserve(S, "autre"), "inconnue");
+await as(S, async () => {
+  await expectError("utilisateur : combinator_inputs interdit", () => q("select public.combinator_inputs($1::uuid[])", [[cm]]), "permission denied");
+  await expectError("utilisateur : combinator_reserve interdit", () => q("select public.combinator_reserve($1, 'generate', null)", [S]), "permission denied");
+});
+
+const legsOk = JSON.stringify([{ matchId: cm, market: "FT_1X2", selection: "home" }, { matchId: cm, market: "TEAM_GOALS_AWAY", selection: "under_1.5" }, { matchId: cmNoEngine, market: "OU_2.5", selection: "over" }]);
+let savedId;
+await as(S, async () => {
+  savedId = (await q("select public.save_combination('  Mon combiné  ', $1::jsonb, '{\"probability\":0.21}'::jsonb) id", [legsOk])).rows[0].id;
+  const row = (await q("select name, jsonb_array_length(legs) n, snapshot from public.saved_combinations where id=$1", [savedId])).rows[0];
+  ok("enregistrement : nom nettoyé, sélections et instantané", row.name === "Mon combiné" && row.n === 3 && row.snapshot.probability === 0.21, JSON.stringify(row));
+  ok("enregistrement : favori « combinaison » créé", (await q("select label from public.favorites where entity_type='combination' and entity_id=$1", [savedId])).rows[0]?.label === "Mon combiné");
+  await expectError("insertion directe interdite", () => q("insert into public.saved_combinations (user_id, name, legs) values ($1, 'x', '[]')", [S]), "permission denied");
+  await expectError("modification interdite", () => q("update public.saved_combinations set name='y' where id=$1", [savedId]), "permission denied");
+  const bad = [
+    ["marché non combinable", [{ matchId: cm, market: "DNB", selection: "home" }], "invalides"],
+    ["identifiant invalide", [{ matchId: "x", market: "FT_1X2", selection: "home" }], "invalides"],
+    ["doublon", [{ matchId: cm, market: "BTTS", selection: "yes" }, { matchId: cm, market: "BTTS", selection: "yes" }], "invalides"],
+    ["13 sélections", Array.from({ length: 13 }, (_, i) => ({ matchId: cm, market: "CS", selection: `${i}-0` })), "invalides"],
+    ["ligne hors marché", [{ matchId: cm, market: "OU_5.5", selection: "over" }], "invalides"],
+    ["rencontre inconnue", [{ matchId: "00000000-0000-4000-8000-000000000000", market: "FT_1X2", selection: "home" }], "inconnue"],
+  ];
+  for (const [name, legs, msg] of bad) await expectError(`enregistrement refusé : ${name}`, () => q("select public.save_combination('x', $1::jsonb)", [JSON.stringify(legs)]), msg);
+  await expectError("enregistrement refusé : nom vide", () => q("select public.save_combination('   ', $1::jsonb)", [legsOk]), "1 à 80");
+  await expectError("enregistrement refusé : instantané trop lourd", () => q("select public.save_combination('x', $1::jsonb, $2::jsonb)", [legsOk, JSON.stringify({ blob: "x".repeat(20000) })]), "Instantané");
+});
+await as(B, async () => {
+  ok("B ne voit pas les combinaisons de S", (await q("select * from public.saved_combinations")).rows.length === 0);
+  ok("B ne peut pas supprimer celles de S", (await q("delete from public.saved_combinations where id=$1 returning id", [savedId])).rows.length === 0);
+});
+await as(A, async () => {
+  await expectError("Free avec 10 favoris : enregistrement refusé par la limite", () => q("select public.save_combination('x', $1::jsonb)", [legsOk]), "Limite de 10");
+  ok("aucune combinaison orpheline après le refus", (await q("select count(*)::int n from public.saved_combinations")).rows[0].n === 0);
+});
+await as(S, async () => {
+  await q("delete from public.favorites where entity_type='combination' and entity_id=$1", [savedId]);
+  ok("retrait du favori → combinaison supprimée", (await q("select count(*)::int n from public.saved_combinations where id=$1", [savedId])).rows[0].n === 0);
+  const id2 = (await q("select public.save_combination('Second', $1::jsonb) id", [legsOk])).rows[0].id;
+  ok("suppression de la combinaison", (await q("delete from public.saved_combinations where id=$1 returning id", [id2])).rows.length === 1);
+  ok("suppression de la combinaison → favori retiré", (await q("select count(*)::int n from public.favorites where entity_id=$1", [id2])).rows[0].n === 0);
+});
+await as(null, async () => await expectError("visiteur : enregistrement interdit", () => q("select public.save_combination('x', $1::jsonb)", [legsOk]), "permission denied"));
+
 console.log("\nSecret des tâches planifiées");
 const secret = (await q("select value from private.app_secrets where name='cron_secret'")).rows[0].value;
 ok("secret généré (64 caractères hexadécimaux)", /^[0-9a-f]{64}$/.test(secret));

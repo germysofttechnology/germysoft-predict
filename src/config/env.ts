@@ -19,5 +19,5 @@ export const env = {
   demoEnabled: (import.meta.env.VITE_ENABLE_DEMO ?? "true") !== "false",
   useHashRouter: isPreview,
   isPreview,
-  appVersion: "0.6.0",
+  appVersion: "0.7.0",
 };

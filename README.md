@@ -16,8 +16,9 @@ Plateforme d'intelligence artificielle et de prédiction sportive éditée par *
 | 4 | Moteur statistique : Poisson bayésien, Dixon-Coles, Elo, régression logistique, gradient boosting, validation hors échantillon, calibration, Monte-Carlo | ✅ Livrée |
 | 5 | GermySoft AI Orchestrator : OpenAI, Claude et DeepSeek en parallèle, sortie JSON stricte validée, tolérance aux pannes, quotas, journal des appels | ✅ Livrée |
 | 6 | Consensus : moyenne pondérée par la performance mesurée (appariée au moteur, rétrécie vers des poids égaux), médiane, écart, désaccord, divergences expliquées, prédictions de consensus immuables | ✅ Livrée |
-| 7 | Générateur de combinaisons et simulateur | ⏭️ Suivante |
-| 8 – 11 | Value Bets, historique, administration complète, tests | Planifiées |
+| 7 | Générateur de combinaisons (exhaustif ou optimisé, 2 à 8 sélections, corrélations exactes d'une même rencontre) et simulateur Monte-Carlo (10 000 à 100 000 tirages, scénarios hypothétiques) | ✅ Livrée |
+| 8 | Value Bets, Live et notifications | ⏭️ Suivante |
+| 9 – 11 | Historique, administration complète, tests | Planifiées |
 
 Voir [docs/ROADMAP.md](docs/ROADMAP.md) et [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -36,8 +37,8 @@ L'application se connecte au projet Supabase **GermySoftPredict** (URL et clé *
 | `npm run dev` | Serveur de développement |
 | `npm run build` | Build de production (`dist/`) |
 | `npm run build:preview` | Build statique autonome (chemins relatifs + routage par hash) |
-| `npm test` | 129 tests unitaires : moteur statistique, orchestrateur IA, consensus, adaptateurs fournisseurs, conversions (Vitest) |
-| `npm run test:db` | 246 tests du schéma SQL, des RLS, des imports, du moteur, de l'orchestrateur IA et du consensus (Postgres embarqué) |
+| `npm test` | 176 tests unitaires : moteur statistique, orchestrateur IA, consensus, combinaisons et simulateur, adaptateurs fournisseurs, conversions (Vitest) |
+| `npm run test:db` | 286 tests du schéma SQL, des RLS, des imports, du moteur, de l'orchestrateur IA, du consensus et des combinaisons (Postgres embarqué) |
 | `npm run lint` / `npm run typecheck` | Qualité du code |
 
 ## Activer les IA (Phase 5)
@@ -50,6 +51,10 @@ L'application se connecte au projet Supabase **GermySoftPredict** (URL et clé *
 ## Consensus (Phase 6)
 
 Calculé automatiquement par la base après chaque exécution du moteur et chaque analyse IA : il faut le moteur statistique (validé) et au moins une IA. Les poids restent égaux tant qu'une IA n'a pas 30 rencontres réglées analysées en même temps que le moteur ; ensuite ils suivent l'écart de log loss mesuré, rétréci vers zéro. Réglages et recalcul : Administration › IA et consensus. Page **Consensus IA** réservée aux offres Premium et Expert.
+
+## Combinaisons et simulateur (Phase 7)
+
+Les probabilités viennent de la matrice des scores publiée par le moteur : exactes pour plusieurs sélections d'une même rencontre (corrélations comprises), produit entre rencontres différentes. La cote d'un combiné et son espérance ne sont calculées que si chaque sélection est cotée et qu'aucune rencontre n'apparaît deux fois ; aucune cote n'est inventée. Le calcul passe par l'Edge Function `combinator` (quota journalier de l'offre, consommé seulement après validation) ; l'évaluation exacte d'une combinaison composée à la main est gratuite. Les combinaisons enregistrées sont privées et comptent dans la limite de favoris. Aucun pari n'est placé.
 
 ## Pile technique
 

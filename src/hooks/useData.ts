@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useDataSource } from "@/providers/DataSourceProvider";
+import { buildModels, combinability } from "@/services/data/combosView";
 import type { MatchInsight } from "@/types/domain";
 
 const today = () => {
@@ -58,4 +59,25 @@ export function useAiAnalyses(insights: readonly MatchInsight[] | undefined, ena
 export function useConsensusMethod(enabled = true) {
   const source = useDataSource();
   return useQuery({ queryKey: ["consensus-method", source.kind], queryFn: () => source.getConsensusMethod(), enabled });
+}
+
+/**
+ * Modèles de calcul des combinaisons : matrices publiées par le moteur et cotes des marchés
+ * combinables. Seules les rencontres à venir avec une estimation publiée sont retenues.
+ */
+export function useComboModels(insights: readonly MatchInsight[] | undefined) {
+  const source = useDataSource();
+  const eligible = (insights ?? []).filter((i) => combinability(i).ok);
+  const ids = eligible.map((i) => i.match.id);
+  return useQuery({
+    queryKey: ["combo-models", source.kind, ids.join(",")],
+    queryFn: async () => buildModels(eligible, await source.getComboOdds(eligible)),
+    enabled: insights !== undefined,
+    staleTime: 120_000,
+  });
+}
+
+export function useSavedCombinations(enabled = true) {
+  const source = useDataSource();
+  return useQuery({ queryKey: ["saved-combinations", source.kind], queryFn: () => source.getSavedCombinations(), enabled });
 }

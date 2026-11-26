@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
       "@engine": path.resolve(__dirname, "./supabase/functions/_shared/engine"),
+      "@combos": path.resolve(__dirname, "./supabase/functions/_shared/combos"),
       "@functions": path.resolve(__dirname, "./supabase/functions"),
       "@": path.resolve(__dirname, "./src"),
     },

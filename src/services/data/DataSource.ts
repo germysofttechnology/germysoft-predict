@@ -1,5 +1,7 @@
 import type { AiRequestResult, MatchAiAnalyses } from "@/types/ai";
+import type { GenerateOptions, LegSpec, MatchModel, SimulationRequest } from "@combos/index.ts";
 import type { ConsensusMethod } from "./consensusView";
+import type { ComboOddsRow, GenerateResponse, SavedCombination, SavedSnapshot, SimulateResponse } from "./combosView";
 import type { AppNotification, DashboardData, MatchInsight, ProviderStatus } from "@/types/domain";
 
 /**
@@ -22,6 +24,15 @@ export interface DataSource {
   requestAiAnalysis(matchId: string, options?: { force?: boolean }): Promise<AiRequestResult>;
   /** Méthode du consensus : performance mesurée des sources et réglages. */
   getConsensusMethod(): Promise<ConsensusMethod>;
+  /** Cotes des marchés combinables (1X2, double chance, plus/moins, les deux marquent…) pour des rencontres. */
+  getComboOdds(insights: readonly MatchInsight[]): Promise<Record<string, ComboOddsRow[]>>;
+  /** Générateur de combinaisons (Edge Function combinator, quota de l'offre ; calcul local en démo). */
+  generateCombinations(request: GenerateOptions, models: ReadonlyMap<string, MatchModel>): Promise<GenerateResponse>;
+  /** Simulation Monte-Carlo d'une combinaison (Edge Function combinator ; calcul local en démo). */
+  simulateCombination(request: SimulationRequest, models: ReadonlyMap<string, MatchModel>): Promise<SimulateResponse>;
+  getSavedCombinations(): Promise<SavedCombination[]>;
+  saveCombination(name: string, legs: LegSpec[], snapshot: SavedSnapshot): Promise<string>;
+  deleteSavedCombination(id: string): Promise<void>;
 }
 
 /** Retourné quand une fonctionnalité dépend d'une configuration absente. */

@@ -55,8 +55,16 @@
 - Stockage : `consensus_outputs` (vue `latest_consensus`, Premium+), `source_performance` (log loss, Brier, écart apparié ; recalcul nocturne), prédictions de consensus immuables (`predictions.kind = 'consensus'`, nouveau jeu si le 1X2 bouge d'au moins 2 points ou si les sources changent), visibles des offres Premium et plus.
 - Interface : page Consensus IA (méthode et poids, sources, dispersion, marché, divergences), consensus réel dans le tableau de bord et la fiche match, réglages et recalcul dans Administration › IA et consensus ; démo calculée par le vrai algorithme.
 
-## Phases 7 → 11
-7. Générateur de combinaisons (exhaustif / optimisé, corrélations) et simulateur.
+## ✅ Phase 7 — Générateur de combinaisons et simulateur
+- Module partagé `_shared/combos` : marchés décidés par le score final (1X2, double chance, plus/moins 0,5 à 4,5, les deux marquent, buts par équipe, score exact), probabilités lues sur la matrice des scores publiée par le moteur.
+- Corrélations : probabilité jointe exacte pour plusieurs sélections d'une même rencontre ; relations détectées (incompatibles, redondantes, corrélation positive, négative ou faible avec le rapport P(A∩B)/(P(A)·P(B))) ; indépendance supposée entre rencontres, et dite.
+- Générateur : 2 à 8 sélections, jusqu'à 20 rencontres, mode exhaustif (jusqu'à 150 000 combinaisons, élagage sûr par probabilité) ou optimisé (faisceau de 250 par taille, diversifié probabilité / probabilité × cote), objectifs probabilité, espérance ou cote visée, probabilités minimale et maximale par sélection, probabilité minimale de la combinaison, même rencontre facultative.
+- Cotes : dernière cote de chaque bookmaker, meilleure cote retenue, probabilité sans marge si toutes les issues sont cotées ; cote combinée et espérance seulement si chaque sélection est cotée, sans rencontre en double ; avertissement quand les meilleures cotes viennent de bookmakers différents.
+- Simulateur : Monte-Carlo reproductible (graine), 10 000 / 50 000 / 100 000 tirages selon l'offre, intervalle de Wilson à 95 %, fréquence de chaque sélection, distribution du nombre de sélections gagnantes, comparaison à la probabilité exacte ; scénarios hypothétiques par inclinaison de la matrice (intensité offensive ×0,70 à ×1,30), signalés et jamais enregistrés.
+- Serveur : Edge Function `combinator` (utilisateur connecté), `combinator_inputs` et `combinator_reserve` (service uniquement, quotas `combinations_per_day` / `simulations_per_day`, tirages plafonnés par l'offre), `saved_combinations` privées liées aux favoris (limite de l'offre, suppression dans les deux sens).
+- Interface : pages Générateur de combinaisons et Simulateur (compositeur manuel avec évaluation exacte gratuite, scénarios, histogramme), combinaisons enregistrées, lien depuis les favoris ; démo calculée dans le navigateur, uniquement avec les cotes 1X2 fictives existantes.
+
+## Phases 8 → 11
 8. Value Bets, Live (si fournisseur compatible), notifications.
 9. Historique immuable, Prediction Autopsy, Performance Lab (Brier, log loss, calibration, ROI, CLV, IC).
 10. Administration, monétisation, jeu responsable (limites, auto-exclusion), mentions légales.

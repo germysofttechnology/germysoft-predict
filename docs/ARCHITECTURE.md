@@ -31,12 +31,13 @@
 | `types/consensus.ts` | Consensus (entrées, poids, dispersion, divergences), performance des sources, réglages |
 | `lib/stats/` | Outils mathématiques de l'interface : cotes (marge, sans marge, EV), Brier/log loss, consensus, RNG déterministe |
 | `@engine` → `supabase/functions/_shared/engine/` | Moteur statistique pur, partagé entre l'Edge Function et le navigateur (démo) |
+| `@combos` → `supabase/functions/_shared/combos/` | Combinaisons (sélections, corrélations, générateur) et simulateur Monte-Carlo, partagés entre l'Edge Function `combinator` et la démo |
 | `services/data/` | Contrat `DataSource` + implémentations démo et live ; garde-fou `enforceHonestStatus` |
 | `services/demo/` | Catalogue d'équipes **fictives** et générateur de journée cohérent |
 | `services/supabase/` | Client public (null si non configuré) |
 | `providers/` | Thème, authentification (Supabase ou démo), source de données |
-| `components/` | `ui/` (primitives), `brand/` (logo, barre 1X2), `layout/`, `dashboard/`, `match/`, `common/` |
-| `pages/` | Connexion, Dashboard, Matchs du jour, Tous les matchs, Prédictions IA, Consensus IA, Analyse approfondie, compte, administration, fiches modules, 404 |
+| `components/` | `ui/` (primitives), `brand/` (logo, barre 1X2), `layout/`, `dashboard/`, `match/`, `combos/`, `common/` |
+| `pages/` | Connexion, Dashboard, Matchs du jour, Tous les matchs, Prédictions IA, Consensus IA, Analyse approfondie, Générateur de combinaisons, Simulateur, compte, administration, fiches modules, 404 |
 
 ## Principes
 
@@ -132,6 +133,26 @@ pg_cron 03:35 UTC ─► private.run_consensus_maintenance : performance puis re
 | Indice de désaccord | Écart-type maximal entre sources sur les trois issues, en points : < 3 faible, < 6 modéré, sinon élevé |
 | Confiance | Faible si désaccord élevé ou incertitude du moteur élevée ; élevée si désaccord faible, moteur sûr et au moins 3 sources ; modérée sinon |
 | Divergence | Source à au moins 8 points du consensus sur une issue, accompagnée de ses deux premiers facteurs |
+
+## Combinaisons et simulateur (Phase 7)
+
+```
+Navigateur ──► Edge Function combinator (JWT utilisateur)
+                ├─ validation (parseGenerate / parseSimulate)
+                ├─ combinator_inputs : matrice publiée du moteur + dernières cotes (rencontres à venir)
+                ├─ contrôle de la combinaison (sélections incompatibles, rencontre sans estimation)
+                ├─ combinator_reserve : quota de l'offre, plafond de tirages
+                └─ _shared/combos : generate (exhaustif / faisceau) ou simulate (Monte-Carlo, Wilson)
+saved_combinations ◄─ save_combination (RPC) ─► favorites (limite de l'offre)
+```
+
+| Mesure | Définition |
+| ------ | ---------- |
+| Probabilité | Produit, sur les rencontres, de la somme des cases de la matrice où toutes les sélections de la rencontre sont gagnantes |
+| Corrélation | Rapport P(A∩B) / (P(A)·P(B)) : > 1,05 positive, < 0,95 négative, sinon faible ; 0 incompatibles ; P(A∩B) = min redondantes |
+| Cote juste | 1 / probabilité du modèle |
+| Espérance | Probabilité × produit des meilleures cotes − 1, si chaque sélection est cotée et sans rencontre en double |
+| Intervalle | Wilson à 95 % sur la fréquence simulée |
 
 ## Sécurité
 

@@ -1,6 +1,8 @@
+import { generate, parseGenerate, parseSimulate, simulate } from "@combos/index.ts";
 import { generateDemoDay, type DemoDay } from "@/services/demo/generator";
 import { demoAiAnalyses } from "@/services/demo/aiDemo";
 import { AiRequestError } from "./aiView";
+import { ComboRequestError, oddsRowsFromInsight } from "./combosView";
 import { parsePerformance } from "./consensusView";
 import { DEFAULT_CONSENSUS_SETTINGS } from "@/types/consensus";
 import type { DataSource } from "./DataSource";
@@ -49,6 +51,41 @@ export const demoDataSource: DataSource = {
   async getConsensusMethod() {
     // Aucune rencontre réglée avec des analyses IA en démo : poids égaux, rien d'inventé
     return { performance: parsePerformance([]), settings: DEFAULT_CONSENSUS_SETTINGS, fictional: true };
+  },
+  async getComboOdds(insights) {
+    // Démonstration : uniquement les cotes 1X2 fictives déjà affichées, aucune autre cote n'est inventée
+    return Object.fromEntries(insights.map((i) => [i.match.id, oddsRowsFromInsight(i)]));
+  },
+  async generateCombinations(request, models) {
+    const parsed = parseGenerate(request, false);
+    if (!parsed.ok) throw new ComboRequestError(parsed.error, "invalid");
+    const ids = parsed.value.matchIds.filter((id) => models.has(id));
+    if (!ids.length)
+      throw new ComboRequestError("Aucune rencontre exploitable : choisissez des rencontres à venir analysées par le moteur.", "no_match");
+    const result = generate(models, { ...parsed.value, matchIds: ids });
+    return {
+      result,
+      skipped: parsed.value.matchIds.filter((id) => !models.has(id)),
+      quota: null,
+      generatedAt: new Date().toISOString(),
+      local: true,
+    };
+  },
+  async simulateCombination(request, models) {
+    const parsed = parseSimulate(request, false);
+    if (!parsed.ok) throw new ComboRequestError(parsed.error, "invalid");
+    const out = simulate(models, parsed.value);
+    if (!out.ok) throw new ComboRequestError(out.error, "invalid");
+    return { result: out.result, quota: null, generatedAt: new Date().toISOString(), local: true };
+  },
+  async getSavedCombinations() {
+    return [];
+  },
+  async saveCombination() {
+    throw new ComboRequestError("Mode démonstration : l'enregistrement nécessite un compte réel.", "demo");
+  },
+  async deleteSavedCombination() {
+    throw new ComboRequestError("Mode démonstration : aucune combinaison enregistrée.", "demo");
   },
   async requestAiAnalysis() {
     throw new AiRequestError(

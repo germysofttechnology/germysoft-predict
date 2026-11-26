@@ -101,7 +101,7 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Générateur de combinaisons",
         icon: Layers,
         phase: 7,
-        description: "Combinaisons de 2 à 7+ sélections en mode exhaustif ou optimisé, avec détection des événements corrélés.",
+        description: "Combinaisons de 2 à 8 sélections en mode exhaustif ou optimisé, avec détection des événements corrélés.",
         requires: ["Moteur statistique (Phase 4)", "Cotes (Phase 3)"],
       },
       {
@@ -117,7 +117,7 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Simulateur",
         icon: FlaskConical,
         phase: 7,
-        description: "Simulations Monte-Carlo (10 000 à 100 000 tirages) et scénarios alternatifs, séparés des événements réels.",
+        description: "Simulations Monte-Carlo (10 000 à 100 000 tirages selon l'offre) et scénarios hypothétiques, séparés des événements réels.",
         requires: ["Moteur statistique (Phase 4)"],
       },
       {

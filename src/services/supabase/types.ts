@@ -378,6 +378,26 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["favorites"]["Insert"]>;
         Relationships: [];
       };
+      saved_combinations: {
+        Row: {
+          created_at: string;
+          id: string;
+          legs: Json;
+          name: string;
+          snapshot: Json;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          legs: Json;
+          name: string;
+          snapshot?: Json;
+          user_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["saved_combinations"]["Insert"]>;
+        Relationships: [];
+      };
       markets: {
         Row: {
           active: boolean;
@@ -1002,6 +1022,7 @@ export type Database = {
         Returns: Json;
       };
       get_my_account: { Args: never; Returns: Json };
+      save_combination: { Args: { _name: string; _legs: Json; _snapshot?: Json }; Returns: string };
     };
     Enums: {
       match_status: "scheduled" | "live" | "finished" | "postponed" | "cancelled" | "abandoned";

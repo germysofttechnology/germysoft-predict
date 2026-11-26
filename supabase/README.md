@@ -17,12 +17,14 @@
   13. `schedule_ai_orchestrator` — test de connexion quotidien (05:05 UTC) et analyses automatiques (04:50, 10:50, 16:50 UTC, désactivées par défaut)
   14. `consensus` — calcul du consensus, performance des sources, déclencheurs, prédictions de consensus, réglages et recalcul administrateur
   15. `schedule_consensus` — maintenance nocturne du consensus (03:35 UTC)
-- `tests/rls.test.mjs` — 246 tests exécutés sur un Postgres embarqué (`npm run test:db`), dont la parité SQL / TypeScript du consensus sur `tests/consensus_vectors.json`.
+  16. `combinator` — entrées du générateur, réservation de quota et plafond de tirages, combinaisons enregistrées liées aux favoris
+- `tests/rls.test.mjs` — 286 tests exécutés sur un Postgres embarqué (`npm run test:db`), dont la parité SQL / TypeScript du consensus sur `tests/consensus_vectors.json`.
 - `functions/sports-sync/` — Edge Function de synchronisation (déployée, `verify_jwt = false`, authentification interne : admin JWT ou secret de tâche planifiée).
 - `functions/stats-engine/` — Edge Function du moteur statistique (déployée, même authentification). Le moteur lui-même est dans `functions/_shared/engine/`.
 - `functions/ai-orchestrator/` — GermySoft AI Orchestrator (déployé, même authentification ; les utilisateurs connectés peuvent lancer `analyze`, soumis au quota de leur offre).
+- `functions/combinator/` — générateur de combinaisons et simulateur (déployé, `verify_jwt = false`, utilisateur connecté uniquement, quotas de l'offre). Le calcul est dans `functions/_shared/combos/`.
 
-Déploiement des fonctions avec la CLI : `supabase functions deploy sports-sync --no-verify-jwt`, `supabase functions deploy stats-engine --no-verify-jwt` et `supabase functions deploy ai-orchestrator --no-verify-jwt` (la CLI regroupe `_shared` automatiquement). Les versions en ligne ont été déployées sous forme d'un fichier unique généré par esbuild à partir de ces sources.
+Déploiement des fonctions avec la CLI : `supabase functions deploy sports-sync --no-verify-jwt`, `supabase functions deploy stats-engine --no-verify-jwt` et `supabase functions deploy ai-orchestrator --no-verify-jwt`, `supabase functions deploy combinator --no-verify-jwt` (la CLI regroupe `_shared` automatiquement). Les versions en ligne ont été déployées sous forme d'un fichier unique généré par esbuild à partir de ces sources.
 
 ## Brancher un fournisseur de données
 1. Créer la clé chez le fournisseur choisi.

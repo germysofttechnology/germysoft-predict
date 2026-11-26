@@ -1,4 +1,5 @@
 import { LoaderCircle, Star, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AccountRequired } from "@/components/common/AccountRequired";
@@ -35,7 +36,11 @@ export default function Favorites() {
   const favs = favorites.data ?? [];
   const favCompetitionIds = new Set(favs.filter((f) => f.entity_type === "competition").map((f) => f.entity_id));
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["favorites", userId] });
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["favorites", userId] }),
+      queryClient.invalidateQueries({ queryKey: ["saved-combinations"] }),
+    ]);
 
   const add = async (entityId: string, label: string) => {
     if (!supabase || !userId) return;
@@ -77,7 +82,13 @@ export default function Favorites() {
                 <li key={f.id} className="flex items-center gap-3 px-5 py-3">
                   <Star className="size-4 shrink-0 fill-warning text-warning" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{f.label ?? f.entity_id}</p>
+                    {f.entity_type === "combination" ? (
+                      <Link to={`/simulateur?saved=${f.entity_id}`} className="block truncate text-sm font-medium hover:text-primary hover:underline">
+                        {f.label ?? "Combinaison"}
+                      </Link>
+                    ) : (
+                      <p className="truncate text-sm font-medium">{f.label ?? f.entity_id}</p>
+                    )}
                     <p className="text-[12px] text-muted-foreground">
                       {TYPE_LABELS[f.entity_type] ?? f.entity_type}, ajouté {formatRelative(f.created_at)}
                     </p>
@@ -92,7 +103,7 @@ export default function Favorites() {
             <p className="border-t px-5 py-8 text-sm text-muted-foreground">Aucun favori pour l'instant. Ajoutez une compétition depuis la liste.</p>
           )}
           <p className="border-t px-5 py-3 text-[13px] text-muted-foreground">
-            Équipes et matchs pourront être ajoutés dès que les données sportives seront synchronisées (phase 3).
+            Les combinaisons s'ajoutent depuis le générateur ou le simulateur ; les retirer d'ici les supprime aussi.
           </p>
         </Panel>
 
