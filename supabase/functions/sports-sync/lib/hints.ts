@@ -66,7 +66,7 @@ export const SEARCH_HINTS: Record<string, Partial<Record<"api-football" | "footb
 const norm = (s: string) =>
   s
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();

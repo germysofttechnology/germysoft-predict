@@ -9,16 +9,18 @@ export function PerformanceChart({ data, isDemo }: { data: PerformancePoint[]; i
       <Panel>
         <PanelHeader title="Performance historique" description="Score de Brier hebdomadaire sur les prédictions vérifiées." />
         <p className="border-t px-5 py-10 text-sm text-muted-foreground">
-          Aucune prédiction vérifiée pour l'instant. La performance sera mesurée sur les prédictions du moteur enregistrées avant chaque match, une
-          fois leurs résultats réglés (phase 9). Les scores de validation du moteur figurent déjà dans l'analyse approfondie.
+          Aucune prédiction réglée sur les 12 dernières semaines. La performance est mesurée sur les prédictions du moteur enregistrées avant chaque
+          match, dès que le résultat officiel est connu. Détail et backtests du moteur dans le Performance Lab.
         </p>
       </Panel>
     );
   }
   const n = data.reduce((s, d) => s + d.sampleSize, 0);
-  const avg = (k: keyof PerformancePoint) => data.reduce((s, d) => s + (d[k] as number) * d.sampleSize, 0) / Math.max(1, n);
+  const avg = (k: "brierModel" | "accuracy") => data.reduce((s, d) => s + d[k] * d.sampleSize, 0) / Math.max(1, n);
   const brierModel = avg("brierModel");
-  const brierMarket = avg("brierMarket");
+  const withMarket = data.filter((d) => d.brierMarket != null);
+  const nMarket = withMarket.reduce((s, d) => s + d.sampleSize, 0);
+  const brierMarket = nMarket ? withMarket.reduce((s, d) => s + (d.brierMarket ?? 0) * d.sampleSize, 0) / nMarket : null;
   const accuracy = avg("accuracy");
 
   return (
@@ -28,7 +30,7 @@ export function PerformanceChart({ data, isDemo }: { data: PerformancePoint[]; i
         description={
           isDemo
             ? "Backtest sur 12 semaines de matchs fictifs simulés : les scores sont réellement calculés, mais pas sur des matchs réels."
-            : "Score de Brier hebdomadaire sur les prédictions vérifiées."
+            : "Score de Brier hebdomadaire des prédictions du moteur réglées sur les 12 dernières semaines (résultat 1X2)."
         }
       />
       <div className="grid gap-px border-y bg-border sm:grid-cols-3">
@@ -38,7 +40,7 @@ export function PerformanceChart({ data, isDemo }: { data: PerformancePoint[]; i
         </div>
         <div className="bg-panel px-5 py-3">
           <p className="text-[12px] text-muted-foreground">Brier marché (référence)</p>
-          <p className="text-lg font-semibold tabular">{formatDecimal(brierMarket, 3)}</p>
+          <p className="text-lg font-semibold tabular">{brierMarket != null ? formatDecimal(brierMarket, 3) : "–"}</p>
         </div>
         <div className="bg-panel px-5 py-3">
           <p className="text-[12px] text-muted-foreground">Bon favori désigné</p>

@@ -179,8 +179,12 @@ function Method({ minEv, maxEdge, minQuality }: { minEv: number; maxEdge: number
         </p>
         <p>
           <span className="font-medium text-foreground">Avertissements</span> : données sous {minQuality} sur 100, incertitude élevée du moteur ou
-          écart inhabituel. Aucun signal n'est un conseil de mise ; GermySoft-Predict ne place aucun pari. La justesse des signaux passés sera mesurée
-          dans Performance (phase 9).
+          écart inhabituel. Aucun signal n'est un conseil de mise ; GermySoft-Predict ne place aucun pari. La justesse des signaux passés est mesurée
+          dans le{" "}
+          <Link to="/performance" className="text-primary underline-offset-4 hover:underline">
+            Performance Lab
+          </Link>
+          .
         </p>
       </div>
     </Panel>

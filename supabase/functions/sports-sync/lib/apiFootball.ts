@@ -77,8 +77,14 @@ export function mapApiFootballFixture(item: Any, competitionCode: string): Norma
     venue: f?.venue?.name ?? null,
     elapsed: status === "live" ? toInt(f?.status?.elapsed) : null,
     live_phase: status === "live" ? (f?.status?.short ?? null) : null,
+    // « fulltime » = score à 90 minutes (la prolongation et les tirs au but sont comptés à part)
+    decided_in: DECIDED_IN[f?.status?.short] ?? null,
+    regular_home_score: DECIDED_IN[f?.status?.short] ? toInt(item?.score?.fulltime?.home) : null,
+    regular_away_score: DECIDED_IN[f?.status?.short] ? toInt(item?.score?.fulltime?.away) : null,
   };
 }
+
+const DECIDED_IN: Record<string, NormalizedFixture["decided_in"]> = { FT: "regular", AET: "extra_time", PEN: "penalties" };
 
 export function mapApiFootballStandings(body: Any): { season: string; rows: NormalizedStanding[] } | null {
   const league = body?.response?.[0]?.league;

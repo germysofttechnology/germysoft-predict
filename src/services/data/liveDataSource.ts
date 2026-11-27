@@ -12,6 +12,7 @@ import { type AiOutputRow, AiRequestError, aiEstimatesFrom, groupAiOutputs } fro
 import type { AiProvider, AiRequestResult } from "@/types/ai";
 import { ComboRequestError, type ComboOddsRow, type GenerateResponse, parseSaved, type SavedRow, type SimulateResponse } from "./combosView";
 import { type ConsensusRow, consensusSummary, parseConsensus, parseConsensusSettings, parsePerformance, type PerformanceRow } from "./consensusView";
+import { fetchAutopsy, fetchHistory, fetchPerformance, fetchWeeklyPerformance } from "./historyLive";
 
 /**
  * Source de données réelle (Supabase).
@@ -156,9 +157,9 @@ export const liveDataSource: DataSource = {
   kind: "live",
   async getDashboard(day) {
     if (!supabase) return NOT_CONFIGURED;
-    const insights = await fetchDay(day);
+    const [insights, performance] = await Promise.all([fetchDay(day), fetchWeeklyPerformance()]);
     if (!insights.length && !(await hasConnectedSportsProvider())) return SPORTS_DATA_SETUP;
-    return buildDashboard(insights);
+    return { ...buildDashboard(insights), performance };
   },
   async getMatchesOfDay(day) {
     if (!supabase) return NOT_CONFIGURED;
@@ -375,6 +376,18 @@ export const liveDataSource: DataSource = {
       liveEnabled: live.enabled !== false,
       fictional: false,
     };
+  },
+  async getHistory(filters) {
+    if (!supabase) return NOT_CONFIGURED;
+    return fetchHistory(filters);
+  },
+  async getAutopsy(matchId, kind) {
+    if (!supabase) return null;
+    return fetchAutopsy(matchId, kind);
+  },
+  async getPerformance(filters) {
+    if (!supabase) return NOT_CONFIGURED;
+    return fetchPerformance(filters);
   },
   async requestAiAnalysis(matchId, options) {
     if (!supabase) throw new AiRequestError(NOT_CONFIGURED.reason, "not_configured");

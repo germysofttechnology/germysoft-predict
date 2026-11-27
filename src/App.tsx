@@ -28,6 +28,8 @@ import Consensus from "@/pages/Consensus";
 import Combinations from "@/pages/Combinations";
 import Simulator from "@/pages/Simulator";
 import ValueBets from "@/pages/ValueBets";
+import History from "@/pages/History";
+import Performance from "@/pages/Performance";
 import Live from "@/pages/Live";
 import NotFound from "@/pages/NotFound";
 
@@ -49,6 +51,8 @@ const IMPLEMENTED: Record<string, () => JSX.Element | null> = {
   "/simulateur": Simulator,
   "/value-bets": ValueBets,
   "/live": Live,
+  "/historique": History,
+  "/performance": Performance,
   "/analyse": DeepAnalysis,
   "/favoris": Favorites,
   "/notifications": NotificationsPage,

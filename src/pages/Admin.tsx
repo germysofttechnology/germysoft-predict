@@ -8,6 +8,7 @@ import { SportsDataAdmin } from "@/components/admin/SportsDataAdmin";
 import { EngineAdmin } from "@/components/admin/EngineAdmin";
 import { AiAdmin } from "@/components/admin/AiAdmin";
 import { AlertsAdmin } from "@/components/admin/AlertsAdmin";
+import { SettlementAdmin } from "@/components/admin/SettlementAdmin";
 import { ConsensusAdmin } from "@/components/admin/ConsensusAdmin";
 import { Panel, PanelHeader } from "@/components/common/Panel";
 import { ErrorState } from "@/components/common/states";
@@ -67,7 +68,7 @@ function AdminLive() {
   const queryClient = useQueryClient();
   const users = useAdminUsers();
   const [filter, setFilter] = useState("");
-  const [tab, setTab] = useState<"users" | "sports" | "engine" | "ai" | "alerts" | "audit">("users");
+  const [tab, setTab] = useState<"users" | "sports" | "engine" | "ai" | "alerts" | "settlement" | "audit">("users");
   const audit = useQuery({
     queryKey: ["admin", "audit"],
     queryFn: async () => {
@@ -113,6 +114,7 @@ function AdminLive() {
             ["engine", "Moteur statistique"],
             ["ai", "IA et consensus"],
             ["alerts", "Alertes et direct"],
+            ["settlement", "Règlement"],
             ["audit", "Journal d'audit"],
           ] as const
         ).map(([id, label]) => (
@@ -135,6 +137,7 @@ function AdminLive() {
       {tab === "sports" && <SportsDataAdmin />}
       {tab === "engine" && <EngineAdmin />}
       {tab === "alerts" && <AlertsAdmin />}
+      {tab === "settlement" && <SettlementAdmin />}
       {tab === "ai" && (
         <div className="space-y-5">
           <AiAdmin />

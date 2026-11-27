@@ -402,6 +402,11 @@ export type Database = {
           peak_expected_value: number;
           selection: string;
           uncertainty_level: string | null;
+          result: "won" | "lost" | "void" | "unsettled" | null;
+          closing_odds: number | null;
+          closing_market_probability: number | null;
+          settled_at: string | null;
+          settlement_note: string | null;
         };
         Insert: never;
         Update: never;
@@ -506,6 +511,9 @@ export type Database = {
           live_minute: number | null;
           live_phase: string | null;
           live_updated_at: string | null;
+          decided_in: "regular" | "extra_time" | "penalties" | null;
+          regular_home_score: number | null;
+          regular_away_score: number | null;
           provider_refs: Json;
           round: string | null;
           season: string | null;
@@ -735,6 +743,8 @@ export type Database = {
           analysis_run_id: string | null;
           bookmaker: string | null;
           closing_odds: number | null;
+          closing_market_probability: number | null;
+          kind: "engine" | "consensus";
           consensus: Json;
           created_at: string;
           data_quality_score: number | null;
@@ -1072,6 +1082,9 @@ export type Database = {
       admin_set_email_settings: { Args: { _settings: Json }; Returns: Json };
       admin_recompute_value_bets: { Args: Record<string, never>; Returns: Json };
       admin_alerts_overview: { Args: Record<string, never>; Returns: Json };
+      get_performance: { Args: { _market?: string; _days?: number | null; _competition?: string | null }; Returns: Json };
+      admin_settlement_overview: { Args: Record<string, never>; Returns: Json };
+      admin_settle_now: { Args: Record<string, never>; Returns: Json };
     };
     Enums: {
       match_status: "scheduled" | "live" | "finished" | "postponed" | "cancelled" | "abandoned";

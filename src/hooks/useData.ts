@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useDataSource } from "@/providers/DataSourceProvider";
 import { buildModels, combinability } from "@/services/data/combosView";
 import type { MatchInsight } from "@/types/domain";
+import type { HistoryFilters, PredictionKind } from "@/types/history";
+import type { PerformanceFilters } from "@/services/data/DataSource";
 
 const today = () => {
   const d = new Date();
@@ -94,4 +96,37 @@ export function useValueBets(enabled = true) {
 export function useLiveBoard() {
   const source = useDataSource();
   return useQuery({ queryKey: ["live-board", source.kind], queryFn: () => source.getLiveBoard(), refetchInterval: 30_000, staleTime: 15_000 });
+}
+
+/** Historique des prédictions (une page). */
+export function useHistory(filters: HistoryFilters) {
+  const source = useDataSource();
+  return useQuery({
+    queryKey: ["history", source.kind, filters],
+    queryFn: () => source.getHistory(filters),
+    placeholderData: (prev) => prev,
+    staleTime: 60_000,
+  });
+}
+
+/** Autopsie d'une prédiction réglée (chargée à l'ouverture). */
+export function useAutopsy(matchId: string | null, kind: PredictionKind) {
+  const source = useDataSource();
+  return useQuery({
+    queryKey: ["autopsy", source.kind, matchId, kind],
+    queryFn: () => source.getAutopsy(matchId!, kind),
+    enabled: matchId != null,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Performance Lab. */
+export function usePerformance(filters: PerformanceFilters) {
+  const source = useDataSource();
+  return useQuery({
+    queryKey: ["performance", source.kind, filters],
+    queryFn: () => source.getPerformance(filters),
+    placeholderData: (prev) => prev,
+    staleTime: 5 * 60_000,
+  });
 }

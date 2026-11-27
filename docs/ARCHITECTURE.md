@@ -18,7 +18,7 @@
 │                       connexion réels → statut des fournisseurs             │
 │   • combinator        générateur de combinaisons et simulateur (déployé)    │
 │   • notify-email      notifications par e-mail via Resend (déployé)         │
-│   • settle-predictions  règlement après résultats officiels                 │
+│  Règlement des prédictions : en SQL (déclencheur + pg_cron, Phase 9)        │
 │  pg_cron / files d'attente : traitements lourds asynchrones                 │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -32,16 +32,17 @@
 | `types/ai.ts` | Analyses des IA (contenu validé, réussite / échec par fournisseur, résultat d'une demande) |
 | `types/consensus.ts` | Consensus (entrées, poids, dispersion, divergences), performance des sources, réglages |
 | `types/value.ts`, `types/live.ts` | Value bets (signal, avertissements, première détection) ; tableau du direct (minute, phase, score) |
-| `lib/stats/` | Outils mathématiques de l'interface : cotes (marge, sans marge, EV), Brier/log loss, consensus, value bets (copie de la détection SQL), estimation en direct, RNG déterministe |
+| `types/history.ts` | Historique (rencontre, prédictions réglées, état, filtres, pagination) |
+| `lib/stats/` | Outils mathématiques de l'interface : cotes (marge, sans marge, EV), Brier/log loss, consensus, value bets (copie de la détection SQL), estimation en direct, règlement et cote de clôture (copie SQL), statistiques du Performance Lab (agrégation, intervalles, calibration, verdicts), autopsie, RNG déterministe |
 | `@engine` → `supabase/functions/_shared/engine/` | Moteur statistique pur, partagé entre l'Edge Function et le navigateur (démo) |
 | `@combos` → `supabase/functions/_shared/combos/` | Combinaisons (sélections, corrélations, générateur) et simulateur Monte-Carlo, partagés entre l'Edge Function `combinator` et la démo |
-| `services/data/` | Contrat `DataSource` + implémentations démo et live ; garde-fou `enforceHonestStatus` |
-| `services/demo/` | Catalogue d'équipes **fictives** et générateur de journée cohérent |
+| `services/data/` | Contrat `DataSource` + implémentations démo et live (`historyLive.ts` : historique, autopsie, Performance Lab) ; garde-fou `enforceHonestStatus` |
+| `services/demo/` | Catalogue d'équipes **fictives**, générateur de journée cohérent, historique de six semaines prédit par le vrai moteur dans un Web Worker (`historyWorker.ts`, repli sur le fil principal) |
 | `services/supabase/` | Client public (null si non configuré) |
 | `providers/` | Thème, authentification (Supabase ou démo), source de données |
-| `components/` | `ui/` (primitives), `brand/` (logo, barre 1X2), `layout/`, `dashboard/`, `match/`, `combos/`, `admin/`, `common/` (dont le bouton Suivre) |
+| `components/` | `ui/` (primitives), `brand/` (logo, barre 1X2), `layout/`, `dashboard/`, `match/`, `combos/`, `history/` (autopsie), `admin/` (dont le règlement), `common/` (dont le bouton Suivre) |
 | `hooks/` | Requêtes TanStack Query (`useData`), notifications en temps réel (`useNotificationsRealtime`) |
-| `pages/` | Connexion, Dashboard, Matchs du jour, Tous les matchs, Prédictions IA, Consensus IA, Analyse approfondie, Générateur de combinaisons, Value Bets, Simulateur, Matchs en direct, Notifications, compte, administration, fiches modules, 404 |
+| `pages/` | Connexion, Dashboard, Matchs du jour, Tous les matchs, Prédictions IA, Consensus IA, Analyse approfondie, Générateur de combinaisons, Value Bets, Simulateur, Matchs en direct, Historique, Performance Lab, Notifications, compte, administration, fiches modules, 404 |
 
 ## Principes
 
@@ -49,7 +50,7 @@
 - **`SetupRequired` plutôt que simulation** : si une dépendance manque, la source live renvoie la liste des étapes de configuration, affichée telle quelle.
 - **Statut IA honnête** : l'état `connected` exige un horodatage de test (`lastCheckedAt`) produit par l'Edge Function `ai-health`. Sinon il est rétrogradé automatiquement.
 - **Multi-sports** : chaque sport aura ses marchés, modèles et règles (`SportId`). Les modèles football ne s'appliquent pas au basket ou au tennis.
-- **Traçabilité** (Phase 9) : prédiction enregistrée avant le coup d'envoi, immuable (trigger Postgres interdisant l'UPDATE des champs de prédiction), réglée ensuite.
+- **Traçabilité** : prédiction enregistrée avant le coup d'envoi, immuable (trigger Postgres interdisant l'UPDATE des champs de prédiction), réglée automatiquement ensuite ; un règlement définitif ne change plus (Phase 9).
 
 ## Données de démonstration
 
@@ -182,6 +183,34 @@ pg_cron 10 min ─► notify-email ─► email_claim_batch ─► Resend ─►
 | Direct | Appel seulement si un match est en cours ou commence dans 15 minutes, après `intervalMinutes` et sous `dailyBudget` |
 | Estimation en direct | Score actuel + Poisson des buts attendus × temps restant / 93 ; indicative, non enregistrée |
 | E-mail | Préférence de l'utilisateur, statut Resend « Connecté » requis côté interface ; abandon après 24 h d'attente |
+
+## Historique et Performance Lab (Phase 9)
+
+```
+sports-sync ─► ingest_fixtures (statut, score, decided_in, regular_*) ─► matches
+matches ──(déclencheur matches_settle, isolé)─► private.settle_match(match)
+                                                 ├─ private.regular_score : score à 90 minutes ou motif
+                                                 ├─ private.closing_line : dernière cote par bookmaker avant le coup d'envoi
+                                                 │     └─ odds_snapshots.is_closing
+                                                 ├─ predictions : won / lost / void / unsettled + closing_market_probability
+                                                 └─ value_signals : result, closing_odds, closing_market_probability
+pg_cron 03:40 UTC ─► private.settle_pending (rattrapage) ─► app_settings.settlement_state
+Navigateur ─► get_performance (RLS) ─► statistiques suffisantes ─► finalizePerformance (TS) ─► Performance Lab
+```
+
+| Élément | Règle |
+| ------- | ----- |
+| Score réglementaire | `regular_*` si fourni ; sinon score final si `decided_in = 'regular'` ou championnat sans indication ; sinon `unsettled` avec motif |
+| Marchés réglés | 1X2, double chance, remboursé sans nul (nul → `void`), les deux marquent, plus/moins 0,5 à 4,5 ; annulé ou abandonné → `void` |
+| Immutabilité | `won` / `lost` / `void` définitifs ; `unsettled` → réglable plus tard, jamais `pending` (gardes sur `predictions` et `value_signals`) |
+| Jeu évalué | Dernier jeu de prédictions avant le coup d'envoi par (rencontre, source, marché), complet, une seule issue gagnante ; la double chance est réglée mais pas évaluée (issues non exclusives) |
+| Scores | Brier = Σ(p − o)², log loss = −ln p(issue) (p ≥ 1e-12), précision ; marché = probabilité sans marge à la clôture ; référence naïve = fréquences observées |
+| Intervalles | 95 % par approximation normale sur l'écart apparié ; Wilson pour la précision ; aucun verdict sous 30 rencontres appariées |
+| Calibration | Dix tranches de probabilité, fréquence observée par tranche, ECE pondérée par les effectifs |
+| Value bets | Première détection par (rencontre, marché, sélection) ; ROI d'une mise fictive d'une unité à la première cote ; CLV = première cote × probabilité de clôture − 1 ; signaux propres et avertis séparés |
+| Autopsie | Rang et probabilité du score réel dans la matrice, surprise (≥ 50 % attendue, ≥ 25 % plausible, ≥ 12 % surprise, sinon grosse surprise), mouvement des cotes, qualité des données, xG si fournis ; aucun facteur non mesuré |
+
+Parité : `supabase/tests/performance_vectors.json` est produit par `aggregatePerformance` (Vitest) et comparé au résultat de `get_performance` sur le même jeu inséré en base (PGlite).
 
 ## Sécurité
 

@@ -187,8 +187,8 @@ export interface PerformancePoint {
   period: string;
   /** Score de Brier moyen du modèle (plus bas = meilleur) */
   brierModel: number;
-  /** Score de Brier des probabilités de marché sans marge (référence) */
-  brierMarket: number;
+  /** Score de Brier des probabilités de marché sans marge (référence ; absent sans cote de clôture) */
+  brierMarket: number | null;
   accuracy: number;
   sampleSize: number;
 }

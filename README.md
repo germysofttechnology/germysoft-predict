@@ -18,8 +18,9 @@ Plateforme d'intelligence artificielle et de prédiction sportive éditée par *
 | 6 | Consensus : moyenne pondérée par la performance mesurée (appariée au moteur, rétrécie vers des poids égaux), médiane, écart, désaccord, divergences expliquées, prédictions de consensus immuables | ✅ Livrée |
 | 7 | Générateur de combinaisons (exhaustif ou optimisé, 2 à 8 sélections, corrélations exactes d'une même rencontre) et simulateur Monte-Carlo (10 000 à 100 000 tirages, scénarios hypothétiques) | ✅ Livrée |
 | 8 | Value Bets (moteur contre cotes sans marge, avertissements, première détection figée), matchs en direct (synchronisation économe en quota, estimation indicative), notifications (application, temps réel, e-mail) | ✅ Livrée |
-| 9 | Historique, backtests et performance | ⏭️ Suivante |
-| 10 – 11 | Administration complète et monétisation, tests et optimisation | Planifiées |
+| 9 | Historique (règlement automatique sur le score du temps réglementaire, cote de clôture), autopsie factuelle, Performance Lab (Brier, log loss, calibration, intervalles de confiance, ROI et CLV des value bets, backtests) | ✅ Livrée |
+| 10 | Administration complète et monétisation | ⏭️ Suivante |
+| 11 | Tests et optimisation | Planifiée |
 
 Voir [docs/ROADMAP.md](docs/ROADMAP.md) et [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -38,8 +39,8 @@ L'application se connecte au projet Supabase **GermySoftPredict** (URL et clé *
 | `npm run dev` | Serveur de développement |
 | `npm run build` | Build de production (`dist/`) |
 | `npm run build:preview` | Build statique autonome (chemins relatifs + routage par hash) |
-| `npm test` | 194 tests unitaires : moteur statistique, orchestrateur IA, consensus, combinaisons et simulateur, value bets, estimation en direct, e-mails, adaptateurs fournisseurs, conversions (Vitest) |
-| `npm run test:db` | 350 tests du schéma SQL, des RLS, des imports, du moteur, de l'orchestrateur IA, du consensus, des combinaisons, des value bets, du direct et des notifications (Postgres embarqué) |
+| `npm test` | 210 tests unitaires : moteur statistique, orchestrateur IA, consensus, combinaisons et simulateur, value bets, estimation en direct, règlement et statistiques de performance (parité avec SQL), autopsie, e-mails, adaptateurs fournisseurs, conversions (Vitest) |
+| `npm run test:db` | 385 tests du schéma SQL, des RLS, des imports, du moteur, de l'orchestrateur IA, du consensus, des combinaisons, des value bets, du direct, des notifications, du règlement et du Performance Lab (Postgres embarqué) |
 | `npm run lint` / `npm run typecheck` | Qualité du code |
 
 ## Activer les IA (Phase 5)
@@ -63,6 +64,14 @@ Les probabilités viennent de la matrice des scores publiée par le moteur : exa
 - **Direct** : la tâche planifiée (toutes les 5 minutes) n'interroge le fournisseur que si un match se joue ou va commencer, après l'intervalle et dans le budget du jour réglés dans Administration › Alertes et direct (API-Football gratuit : 100 requêtes par jour). L'estimation en direct (Poisson sur le temps restant à partir des buts attendus d'avant-match) est indicative et jamais enregistrée.
 - **Notifications** : value bets et mouvements de cotes sur les favoris (rencontre, équipe, compétition), coup d'envoi, buts et score final des rencontres suivies, analyses IA terminées. Préférences dans Paramètres ; aucune alerte de cote pendant une auto-exclusion ; affichage en temps réel (Supabase Realtime).
 - **E-mails** (facultatif) : ajouter `RESEND_API_KEY` dans Supabase Secrets, renseigner l'expéditeur (domaine vérifié dans Resend) et l'adresse de l'application dans Administration › Alertes et direct, puis « Tester la connexion ». L'option e-mail des utilisateurs reste bloquée tant que ce test n'a pas réussi.
+
+## Historique et Performance Lab (Phase 9)
+
+- **Règlement automatique** : dès qu'une rencontre passe à « terminée », « annulée » ou « abandonnée », la base règle ses prédictions (moteur, consensus) et ses value bets, puis un balayage quotidien (03 h 40 UTC) rattrape les oubliés. Les paris sont réglés sur le **score du temps réglementaire (90 minutes)** : prolongation et tirs au but ne comptent pas. Si la source ne fournit pas ce score pour une rencontre de coupe, la prédiction reste « non réglée » avec la raison, jamais devinée. « Remboursé sans nul » est remboursé sur un nul ; une rencontre annulée ou abandonnée rembourse tout. Un règlement définitif ne change plus jamais.
+- **Cote de clôture** : la dernière cote de chaque bookmaker avant le coup d'envoi est marquée, et sa probabilité sans marge sert de référence au marché.
+- **Historique** (`/historique`) : rencontres analysées, filtres par état, période, compétition et source, détail de chaque prédiction et **autopsie** factuelle (score le plus probable, rang du score réel, niveau de surprise, mouvement des cotes, qualité des données, xG si fournis). Aucune cause n'est inventée.
+- **Performance Lab** (`/performance`) : Brier, log loss et précision du moteur et du consensus face au marché (cote de clôture) et à une référence naïve, avec intervalles de confiance à 95 % ; courbe de calibration ; évolution hebdomadaire ; répartition par marché et par compétition ; backtests hors échantillon du moteur ; ROI hypothétique (mise fictive d'une unité à la première cote détectée) et CLV des value bets (Premium et Expert). Aucun verdict n'est affiché avant 30 rencontres appariées. Un résultat passé ne garantit rien.
+- **Administration › Règlement** : compteurs, dernier balayage, rencontres non réglées et bouton « Régler maintenant » (journalisé).
 
 ## Pile technique
 

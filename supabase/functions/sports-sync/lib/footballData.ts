@@ -49,7 +49,18 @@ export function mapFootballDataMatch(m: Any, competitionCode: string): Normalize
     ht_home_score: toInt(m?.score?.halfTime?.home),
     ht_away_score: toInt(m?.score?.halfTime?.away),
     venue: m.venue ?? null,
+    ...footballDataRegular(m),
   };
+}
+
+const DURATION: Record<string, NormalizedFixture["decided_in"]> = { REGULAR: "regular", EXTRA_TIME: "extra_time", PENALTY_SHOOTOUT: "penalties" };
+
+/** « regularTime » n'est fourni que pour les matchs prolongés ; sinon le score final est celui du temps réglementaire. */
+function footballDataRegular(m: Any): Pick<NormalizedFixture, "decided_in" | "regular_home_score" | "regular_away_score"> {
+  if (m?.status !== "FINISHED") return { decided_in: null, regular_home_score: null, regular_away_score: null };
+  const decided = DURATION[m?.score?.duration] ?? null;
+  const src = decided === "regular" ? m?.score?.fullTime : decided ? m?.score?.regularTime : null;
+  return { decided_in: decided, regular_home_score: toInt(src?.home), regular_away_score: toInt(src?.away) };
 }
 
 export function mapFootballDataStandings(body: Any): { season: string; rows: NormalizedStanding[] } | null {

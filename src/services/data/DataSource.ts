@@ -5,6 +5,9 @@ import type { ComboOddsRow, GenerateResponse, SavedCombination, SavedSnapshot, S
 import type { AppNotification, DashboardData, MatchInsight, ProviderStatus } from "@/types/domain";
 import type { LiveBoard } from "@/types/live";
 import type { ValueBoard } from "@/types/value";
+import type { HistoryEntry, HistoryFilters, HistoryPage, PredictionKind } from "@/types/history";
+import type { Autopsy } from "@/lib/stats/autopsy";
+import type { PerformanceReport } from "@/lib/stats/performance";
 
 /**
  * Contrat unique d'accès aux données pour l'interface.
@@ -39,6 +42,24 @@ export interface DataSource {
   getValueBets(): Promise<ValueBoard | SetupRequired>;
   /** Rencontres en cours, sur le point de commencer ou tout juste terminées. */
   getLiveBoard(): Promise<LiveBoard | SetupRequired>;
+  /** Historique des prédictions enregistrées avant le coup d'envoi (une page). */
+  getHistory(filters: HistoryFilters): Promise<HistoryPage | SetupRequired>;
+  /** Autopsie d'une prédiction réglée : faits mesurables uniquement. */
+  getAutopsy(matchId: string, kind: PredictionKind): Promise<{ entry: HistoryEntry; autopsy: Autopsy } | null>;
+  /** Performance Lab : métriques, calibration, value bets, backtests du moteur. */
+  getPerformance(filters: PerformanceFilters): Promise<PerformanceView | SetupRequired>;
+}
+
+export interface PerformanceFilters {
+  market: string;
+  days: number | null;
+  competitionId: string | null;
+}
+
+export interface PerformanceView extends PerformanceReport {
+  competitions: { id: string; name: string }[];
+  /** Démonstration : historique fictif calculé dans le navigateur. */
+  demo: boolean;
 }
 
 /** Retourné quand une fonctionnalité dépend d'une configuration absente. */

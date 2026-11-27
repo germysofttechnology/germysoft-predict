@@ -33,10 +33,10 @@ export interface DemoFixture {
 
 const cache = new Map<string, Map<string, EngineAnalysis>>();
 
-export function runDemoEngine(league: DemoLeague, fixtures: DemoFixture[], day: Date): Map<string, EngineAnalysis> {
+export function runDemoEngine(league: DemoLeague, fixtures: DemoFixture[], day: Date, simulations = 10_000): Map<string, EngineAnalysis> {
   const dayStart = new Date(day);
   dayStart.setHours(0, 0, 0, 0);
-  const key = `${league.competition.id}:${dayStart.toISOString()}:${fixtures.map((f) => f.id).join(",")}`;
+  const key = `${league.competition.id}:${dayStart.toISOString()}:${simulations}:${fixtures.map((f) => f.id).join(",")}`;
   const cached = cache.get(key);
   if (cached) return cached;
 
@@ -78,7 +78,7 @@ export function runDemoEngine(league: DemoLeague, fixtures: DemoFixture[], day: 
       : [],
   );
 
-  const result = runEngine({ history: matches, fixtures: engineFixtures, now: dayStart.getTime(), settings: { simulations: 10_000 } });
+  const result = runEngine({ history: matches, fixtures: engineFixtures, now: dayStart.getTime(), settings: { simulations } });
   const outputs = buildOutputs(result, engineFixtures, odds);
   const out = new Map<string, EngineAnalysis>();
   outputs.forEach((o) =>

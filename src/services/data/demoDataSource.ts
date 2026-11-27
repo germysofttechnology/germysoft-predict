@@ -9,6 +9,10 @@ import type { ValueBet } from "@/types/value";
 import { parsePerformance } from "./consensusView";
 import { DEFAULT_CONSENSUS_SETTINGS } from "@/types/consensus";
 import type { DataSource } from "./DataSource";
+import { loadDemoHistory } from "@/services/demo/historyClient";
+import { buildAutopsy } from "@/lib/stats/autopsy";
+import { aggregatePerformance, finalizePerformance } from "@/lib/stats/performance";
+import { HISTORY_PAGE_SIZE } from "@/types/history";
 import { AI_PROVIDERS_NOT_CONFIGURED, enforceHonestStatus } from "./providerStatus";
 
 const cache = new Map<string, DemoDay>();
@@ -146,6 +150,54 @@ export const demoDataSource: DataSource = {
       .map((i) => demoLive(i, now))
       .filter((m) => m.status !== "finished" || new Date(m.insight.match.kickoff).getTime() >= now.getTime() - 4 * 3600_000);
     return { matches, generatedAt: now.toISOString(), cadenceMinutes: null, liveEnabled: true, fictional: true };
+  },
+  async getHistory(f) {
+    const h = await loadDemoHistory();
+    const now = Date.now();
+    // Démonstration : historique fictif du moteur uniquement, rencontres terminées
+    const all =
+      f.kind !== "engine" || f.state !== "finished"
+        ? []
+        : h.entries.filter(
+            (e) =>
+              (f.days == null || Date.parse(e.match.kickoffAt) >= now - f.days * 86_400_000) &&
+              (!f.competitionId || e.match.competition.id === f.competitionId),
+          );
+    const start = f.page * HISTORY_PAGE_SIZE;
+    return {
+      entries: all.slice(start, start + HISTORY_PAGE_SIZE),
+      total: all.length,
+      page: f.page,
+      pageSize: HISTORY_PAGE_SIZE,
+      competitions: h.competitions,
+      demo: true,
+    };
+  },
+  async getAutopsy(matchId, kind) {
+    const h = await loadDemoHistory();
+    const entry = h.entries.find((e) => e.match.id === matchId && e.kind === kind);
+    const input = h.autopsy.get(matchId);
+    return entry && input ? { entry, autopsy: buildAutopsy(input) } : null;
+  },
+  async getPerformance(f) {
+    const h = await loadDemoHistory();
+    const names = Object.fromEntries(h.competitions.map((c) => [c.id, c.name]));
+    const raw = aggregatePerformance(h.evalRows, h.valueRows, {
+      market: f.market,
+      days: f.days,
+      competitionId: f.competitionId,
+      competitionNames: names,
+    });
+    const report = finalizePerformance({
+      ...raw,
+      market: f.market,
+      days: f.days,
+      competition: f.competitionId,
+      generated_at: new Date().toISOString(),
+      backtests: h.backtests.filter((b) => !f.competitionId || b.competition_id === f.competitionId),
+      ai: [],
+    });
+    return { ...report, competitions: h.competitions, demo: true };
   },
   async requestAiAnalysis() {
     throw new AiRequestError(

@@ -32,6 +32,11 @@ export interface NormalizedFixture {
   elapsed?: number | null;
   /** Phase du match selon le fournisseur (1H, HT, 2H, ET, P…) */
   live_phase?: string | null;
+  /** Fin du match (rencontres terminées) : temps réglementaire, prolongation ou tirs au but ; absent si la source ne le précise pas */
+  decided_in?: "regular" | "extra_time" | "penalties" | null;
+  /** Score à la fin du temps réglementaire (90 minutes + arrêts de jeu), si la source le fournit */
+  regular_home_score?: number | null;
+  regular_away_score?: number | null;
 }
 
 export interface NormalizedStanding {

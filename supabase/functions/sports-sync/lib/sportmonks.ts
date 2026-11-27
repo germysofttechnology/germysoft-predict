@@ -68,8 +68,14 @@ export function mapSportmonksFixture(f: Any, competitionCode: string): Normalize
     ht_home_score: score(f.scores, "1ST_HALF", "home"),
     ht_away_score: score(f.scores, "1ST_HALF", "away"),
     venue: f?.venue?.name ?? null,
+    // Le score à 90 minutes des matchs prolongés n'est pas lu (format non garanti) : ces rencontres restent « non réglées »
+    decided_in: SM_DECIDED[state] ?? null,
+    regular_home_score: SM_DECIDED[state] === "regular" ? score(f.scores, "CURRENT", "home") : null,
+    regular_away_score: SM_DECIDED[state] === "regular" ? score(f.scores, "CURRENT", "away") : null,
   };
 }
+
+const SM_DECIDED: Record<string, NormalizedFixture["decided_in"]> = { FT: "regular", AET: "extra_time", FT_PEN: "penalties" };
 
 export function sportmonksAdapter(http: HttpClient): SportsAdapter {
   const get = async (path: string, key: string) => {

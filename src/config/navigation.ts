@@ -138,15 +138,16 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Historique",
         icon: History,
         phase: 9,
-        description: "Prédictions enregistrées avant le coup d'envoi, non modifiables, avec résultat et Prediction Autopsy.",
+        description: "Prédictions enregistrées avant le coup d'envoi, jamais modifiées, réglées sur le résultat officiel, avec leur autopsie.",
         requires: ["Base Supabase (Phase 2)", "Résultats officiels (Phase 3)"],
       },
       {
         path: "/performance",
-        label: "Performance IA",
+        label: "Performance Lab",
         icon: Gauge,
         phase: 9,
-        description: "Performance Lab : Brier, log loss, calibration, ROI, CLV, par championnat, marché et modèle.",
+        description:
+          "Log loss, Brier, calibration, comparaison au marché, rendement et CLV des value bets, backtests du moteur, avec intervalles de confiance.",
         requires: ["Historique vérifié (Phase 9)"],
       },
       {

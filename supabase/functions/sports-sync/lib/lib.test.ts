@@ -87,6 +87,23 @@ describe("API-Football", () => {
     expect(out[0].status).toBe("finished");
   });
 
+  it("fin du match : temps réglementaire, prolongation, tirs au but", () => {
+    expect(mapApiFootballFixture({ ...AF_FIXTURE, score: { ...AF_FIXTURE.score, fulltime: { home: 2, away: 1 } } }, "x")).toMatchObject({
+      decided_in: "regular",
+      regular_home_score: 2,
+      regular_away_score: 1,
+    });
+    const aet = {
+      ...AF_FIXTURE,
+      fixture: { ...AF_FIXTURE.fixture, status: { short: "AET" } },
+      goals: { home: 3, away: 2 },
+      score: { halftime: { home: 1, away: 1 }, fulltime: { home: 2, away: 2 }, extratime: { home: 1, away: 0 } },
+    };
+    expect(mapApiFootballFixture(aet, "x")).toMatchObject({ status: "finished", home_score: 3, decided_in: "extra_time", regular_home_score: 2, regular_away_score: 2 });
+    const live = { ...AF_FIXTURE, fixture: { ...AF_FIXTURE.fixture, status: { short: "2H", elapsed: 70 } }, score: { fulltime: { home: null, away: null } } };
+    expect(mapApiFootballFixture(live, "x")).toMatchObject({ decided_in: null, regular_home_score: null });
+  });
+
   it("transforme les erreurs applicatives (statut 200) en erreurs typées", async () => {
     const http = fake({ "/fixtures": { errors: { requests: "You have reached the request limit for the day" }, response: [] } });
     await expect(
@@ -212,6 +229,13 @@ describe("football-data.org", () => {
       home: { short_name: "ARS" },
     });
   });
+  it("fin du match : regularTime pour les matchs prolongés, jamais deviné sinon", () => {
+    const done = { ...M, status: "FINISHED", score: { duration: "REGULAR", fullTime: { home: 1, away: 0 }, halfTime: { home: 0, away: 0 } } };
+    expect(mapFootballDataMatch(done, "x")).toMatchObject({ decided_in: "regular", regular_home_score: 1, regular_away_score: 0 });
+    const pens = { ...M, status: "FINISHED", score: { duration: "PENALTY_SHOOTOUT", fullTime: { home: 5, away: 4 }, regularTime: { home: 1, away: 1 }, halfTime: {} } };
+    expect(mapFootballDataMatch(pens, "x")).toMatchObject({ decided_in: "penalties", regular_home_score: 1, regular_away_score: 1 });
+    expect(mapFootballDataMatch(M, "x")).toMatchObject({ decided_in: null, regular_home_score: null });
+  });
   it("découpe les plages en fenêtres de 10 jours", async () => {
     const calls: string[] = [];
     const http: HttpClient = async (url) => (calls.push(url), { status: 200, headers: {}, body: { matches: [M] } });
@@ -276,7 +300,7 @@ describe("Sportmonks", () => {
       },
       "eng-premier-league",
     )!;
-    expect(f).toMatchObject({ status: "live", home_score: 2, away_score: 1, ht_home_score: 1, ht_away_score: null, venue: "Anfield" });
+    expect(f).toMatchObject({ status: "live", home_score: 2, away_score: 1, ht_home_score: 1, ht_away_score: null, venue: "Anfield", decided_in: null });
     expect(f.kickoff_at).toBe(new Date(1795365000 * 1000).toISOString());
   });
 });

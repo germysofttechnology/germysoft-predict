@@ -803,6 +803,164 @@ await as(F, async () => {
 });
 await q("delete from public.user_roles where user_id=$1", [F]);
 
+console.log("\nPhase 9 : règlement, historique et performance");
+const PV = JSON.parse(fs.readFileSync(new URL("./performance_vectors.json", import.meta.url), "utf8"));
+const close9 = (a, b, tol = 1e-9) => (a == null && b == null) || (a != null && b != null && Math.abs(Number(a) - Number(b)) < tol);
+{
+  const r = (await q(`select x.i, private.selection_won(x.market, x.selection, x.home, x.away) as r
+                        from jsonb_to_recordset($1::jsonb) as x(i int, market text, selection text, home int, away int) order by x.i`,
+    [JSON.stringify(PV.selection.map((c, i) => ({ i, ...c })))])).rows;
+  const bad = r.filter((row) => row.r !== PV.selection[row.i].expected);
+  ok(`parité du règlement par marché (${r.length} cas)`, r.length === PV.selection.length && bad.length === 0, JSON.stringify(bad.slice(0, 3)));
+  const g = (await q(`select x.i, s.home, s.away, s.reason from jsonb_to_recordset($1::jsonb) as x(i int, status text, home int, away int, "decidedIn" text, "regularHome" int, "regularAway" int, "competitionKind" text)
+                        cross join lateral private.regular_score(x.status, x.home, x.away, x."decidedIn", x."regularHome", x."regularAway", x."competitionKind") s order by x.i`,
+    [JSON.stringify(PV.regular.map((c, i) => ({ i, ...c })))])).rows;
+  const badg = g.filter((row) => { const e = PV.regular[row.i].expected; return row.home !== e.home || row.away !== e.away || row.reason !== e.reason; });
+  ok(`parité du score du temps réglementaire (${g.length} cas)`, g.length === PV.regular.length && badg.length === 0, JSON.stringify(badg));
+}
+const perfBefore = (await q("select public.get_performance('FT_1X2', null, null) r")).rows[0].r;
+ok("Performance Lab : aucune prédiction évaluée avant le jeu d'essai", perfBefore.sources.length === 0, JSON.stringify(perfBefore.sources).slice(0, 300));
+
+// Jeu de parité : rencontres à venir, prédictions, cotes et value bets, puis résultats
+const compByCode = Object.fromEntries((await q("select code, id from public.competitions")).rows.map((r) => [r.code, r.id]));
+const MID = {};
+for (const m of PV.dataset.matches) {
+  MID[m.key] = (await q(`insert into public.matches (sport_id, competition_id, kickoff_at, home_team_id, away_team_id)
+                          values ('football', $1, now() + interval '3 days', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2') returning id`,
+    [compByCode[m.competition]])).rows[0].id;
+}
+const SET_IDS = [];
+for (const s of PV.dataset.sets) {
+  const rows = s.rows.map((r) => ({ match_id: MID[s.match], kind: s.kind, market: r.market, selection: r.selection, probability: r.probability }));
+  SET_IDS.push((await q(`insert into public.predictions (match_id, kind, market, selection, probability, models_used, engine_version)
+                          select x.match_id, x.kind, x.market, x.selection, x.probability, '{germysoft-stats}', 'gs-test'
+                            from jsonb_to_recordset($1::jsonb) as x(match_id uuid, kind text, market text, selection text, probability numeric)
+                          returning id`, [JSON.stringify(rows)])).rows.map((r) => r.id));
+}
+await q(`insert into public.odds_snapshots (match_id, market, selection, bookmaker, odds, observed_at, source)
+         select x.match_id, x.market, x.selection, x.bookmaker, x.odds, x."observedAt", 'test'
+           from jsonb_to_recordset($1::jsonb) as x(match_id uuid, market text, selection text, bookmaker text, odds numeric, "observedAt" timestamptz)`,
+  [JSON.stringify(PV.dataset.odds.map((o) => ({ ...o, match_id: MID[o.match] })))]);
+const VAL_IDS = [];
+for (const v of PV.dataset.values) {
+  const eo = (await q(`insert into public.engine_outputs (match_id, engine_run_id, engine_version, status, probabilities, uncertainty_level, payload)
+                        values ($1, $2, 'gs-test', 'published', '{"home":0.4,"draw":0.3,"away":0.3}', 'modérée', '{}'::jsonb) returning id`, [MID[v.match], engineRun])).rows[0].id;
+  VAL_IDS.push((await q(`insert into public.value_signals (match_id, engine_output_id, market, selection, label, bookmaker, odds, model_probability, expected_value,
+                           peak_expected_value, flags, first_bookmaker, first_odds, first_expected_value, first_detected_at)
+                         values ($1, $2, $3, $4, 'x', 'Alpha', $5, $6, $7, $7, $8, 'Alpha', $5, $7, $9) returning id`,
+    [MID[v.match], eo, v.market, v.selection, v.firstOdds, (1 + v.firstExpectedValue) / v.firstOdds, v.firstExpectedValue, v.flags, v.firstDetectedAt])).rows[0].id);
+}
+for (const m of PV.dataset.matches) {
+  await q(`update public.matches set kickoff_at=$2, status=$3, home_score=$4, away_score=$5, decided_in=$6, regular_home_score=$7, regular_away_score=$8 where id=$1`,
+    [MID[m.key], m.kickoffAt, m.status, m.home, m.away, m.decidedIn, m.regularHome, m.regularAway]);
+}
+{
+  const got = (await q("select id, status::text, closing_odds, closing_market_probability, settlement_note from public.predictions where id = any($1::uuid[])", [SET_IDS.flat()])).rows;
+  const byId = new Map(got.map((r) => [String(r.id), r]));
+  const bad = [];
+  PV.settledRows.forEach((rows, i) => rows.forEach((e, j) => {
+    const g = byId.get(String(SET_IDS[i][j]));
+    if (!g || g.status !== e.status || g.settlement_note !== e.note || !close9(g.closing_odds, e.closingOdds) || !close9(g.closing_market_probability, e.closingMarketProbability))
+      bad.push({ set: i, row: j, got: g, expected: e });
+  }));
+  ok(`règlement automatique identique à la référence (${got.length} prédictions)`, got.length === PV.settledRows.flat().length && bad.length === 0, JSON.stringify(bad.slice(0, 2)));
+  const vg = (await q("select id, result, closing_odds, closing_market_probability, settled_at, active from public.value_signals where id = any($1::bigint[]) order by id", [VAL_IDS])).rows;
+  const vbad = vg.filter((r, i) => { const e = PV.settledValues[i]; return r.result !== e.result || !close9(r.closing_odds, e.closingOdds) || !close9(r.closing_market_probability, e.closingMarketProbability) || r.active; });
+  ok(`value bets réglés (résultat, cote et probabilité de clôture), désactivés (${vg.length})`, vg.length === PV.settledValues.length && vbad.length === 0, JSON.stringify(vbad.slice(0, 2)));
+  ok("value bet réglé horodaté, non réglable sans date", vg.every((r) => (r.result === "won" || r.result === "lost") === (r.settled_at != null)));
+  const cl = (await q(`select count(*) filter (where o.is_closing)::int as closing, count(*) filter (where o.is_closing and o.observed_at >= m.kickoff_at)::int as after
+                         from public.odds_snapshots o join public.matches m on m.id = o.match_id where o.match_id = any($1::uuid[])`, [Object.values(MID)])).rows[0];
+  ok("cotes de clôture marquées, jamais après le coup d'envoi", cl.closing > 0 && cl.after === 0, JSON.stringify(cl));
+}
+const sameStats = (a, b) => {
+  if (a == null || b == null) return a == null && b == null;
+  for (const k of Object.keys(b)) {
+    if (k === "competition_id") continue;
+    if (k === "outcomes") { if (JSON.stringify(Object.entries(a.outcomes).sort()) !== JSON.stringify(Object.entries(b.outcomes).sort())) return false; continue; }
+    if (b[k] && typeof b[k] === "object") { if (!sameStats(a[k], b[k])) return false; continue; }
+    if (typeof b[k] === "number" ? !close9(a[k], b[k]) : a[k] !== b[k]) return false;
+  }
+  return true;
+};
+const sameList = (a, b) => a.length === b.length && a.every((x, i) => sameStats(x, b[i]));
+for (const market of ["FT_1X2", "OU_2.5"]) {
+  const got = (await q("select public.get_performance($1, null, null) r", [market])).rows[0].r;
+  const exp = PV.performance[market];
+  const srcOk = got.sources.length === exp.sources.length && got.sources.every((s, i) => {
+    const e = exp.sources[i];
+    return s.source === e.source && sameStats(s.overall, e.overall) && sameList(s.by_market, e.by_market) && sameList(s.by_competition, e.by_competition)
+      && sameList(s.calibration, e.calibration) && sameList(s.weekly, e.weekly);
+  });
+  ok(`parité Performance Lab ${market} : sources, marchés, compétitions, calibration, semaines`, srcOk, JSON.stringify(got.sources.map((s) => s.overall)).slice(0, 400));
+  // Value bets réglés par les sections précédentes : retranchés (toutes les statistiques sont additives)
+  const minus = (a, b) => Object.fromEntries(Object.entries(a).map(([k, x]) => [k, typeof x === "number" ? x - b[k] : minus(x, b[k])]));
+  const v = minus(got.value, perfBefore.value);
+  const diffs = Object.keys(exp.value).filter((k) => JSON.stringify(v[k]) !== JSON.stringify(exp.value[k])).map((k) => `${k}: ${JSON.stringify(v[k])} ≠ ${JSON.stringify(exp.value[k])}`);
+  ok(`parité Performance Lab ${market} : value bets (ROI, CLV, première détection)`, sameStats(v, exp.value), diffs.join(" | "));
+}
+await expectError("marché non évaluable refusé", () => q("select public.get_performance('DC', null, null)"), "non évaluable");
+await expectError("période invalide refusée", () => q("select public.get_performance('FT_1X2', 0, null)"), "Période invalide");
+ok("fenêtre de 30 jours : rencontres de janvier exclues", (await q("select public.get_performance('FT_1X2', 30, null) r")).rows[0].r.sources.length === 0);
+const plOnly = (await q("select public.get_performance('FT_1X2', null, $1) r", [compByCode["eng-premier-league"]])).rows[0].r;
+ok("filtre par compétition", plOnly.sources[0].by_competition.length === 1 && plOnly.sources[0].by_competition[0].name === "Premier League");
+await as(F, async () => {
+  const r = (await q("select public.get_performance('FT_1X2', null, null) r")).rows[0].r;
+  ok("Free : moteur évalué, consensus et value bets invisibles (RLS)", r.sources.map((s) => s.source).join() === "engine" && r.value.n === 0, JSON.stringify(r.value));
+});
+await as(B, async () => {
+  const r = (await q("select public.get_performance('FT_1X2', null, null) r")).rows[0].r;
+  ok("Premium : moteur, consensus et value bets", r.sources.map((s) => s.source).join() === "engine,consensus" && r.value.n === PV.performance.FT_1X2.value.n + perfBefore.value.n);
+  await expectError("utilisateur : règlement manuel interdit", () => q("select private.settle_pending()"), "permission denied");
+  await expectError("utilisateur : modification d'une prédiction interdite", () => q("update public.predictions set status='won' where id=$1", [SET_IDS[0][0]]), "permission denied");
+});
+await as(null, async () => await expectError("visiteur : Performance Lab interdit", () => q("select public.get_performance()"), "permission denied"));
+
+// Immuabilité et reprise des rencontres non réglables
+const firstWon = PV.settledRows.flat().findIndex((r) => r.status === "won");
+const wonId = SET_IDS.flat()[firstWon];
+await expectError("prédiction réglée : cote de clôture non modifiable", () => q("update public.predictions set closing_odds = 9 where id=$1", [wonId]), "déjà réglée");
+const unsettledId = SET_IDS.flat()[PV.settledRows.flat().findIndex((r) => r.status === "unsettled")];
+await expectError("non réglée : ne redevient pas « en attente »", () => q("update public.predictions set status='pending' where id=$1", [unsettledId]), "en attente");
+const settledValue = VAL_IDS[PV.settledValues.findIndex((v) => v.result === "won" || v.result === "lost")];
+await expectError("value bet réglé : résultat non modifiable", () => q("update public.value_signals set result='void' where id=$1", [settledValue]), "déjà réglé");
+const pen = MID.m05;
+ok("tirs au but sans score du temps réglementaire : non réglée, motif", (await q("select count(*)::int n from public.predictions where match_id=$1 and status='unsettled' and settlement_note like '%prolongation%'", [pen])).rows[0].n > 0);
+await q("update public.matches set regular_home_score = 2, regular_away_score = 2 where id=$1", [pen]);
+const penRows = (await q("select market, selection, status::text from public.predictions where match_id=$1 and kind='engine' and market='FT_1X2'", [pen])).rows;
+ok("score du temps réglementaire reçu plus tard : réglée (2-2, nul gagnant)", penRows.length === 3 && penRows.find((r) => r.selection === "draw").status === "won" && penRows.every((r) => r.status !== "unsettled"), JSON.stringify(penRows));
+await q("update public.matches set decided_in = 'regular' where id=$1", [MID.m08]);
+ok("coupe : fin dans le temps réglementaire confirmée plus tard → réglée", (await q("select count(*)::int n from public.predictions where match_id=$1 and status='unsettled'", [MID.m08])).rows[0].n === 0);
+ok("annulation : prédictions sans objet", (await q("select bool_and(status='void' and settlement_note like 'Rencontre annulée%') v from public.predictions where match_id=$1", [MID.m10])).rows[0].v === true);
+
+// Import : score du temps réglementaire transmis par le fournisseur
+const aetFixture = (status, extra = {}) => JSON.stringify([{ external_id: "aet-901", competition_code: "uefa-champions-league", kickoff_at: new Date(Date.now() + 86400000).toISOString(), status,
+  home: { external_id: "h-901", name: "Équipe Prolongation" }, away: { external_id: "a-901", name: "Équipe Tirs" }, home_score: null, away_score: null, ...extra }]);
+await q("select public.ingest_fixtures('api-football', $1::jsonb)", [aetFixture("scheduled")]);
+const aetId = (await q("select entity_id from public.external_refs where provider='api-football' and external_id='aet-901'")).rows[0].entity_id;
+await q(`insert into public.predictions (match_id, market, selection, probability, models_used, engine_version) values ($1,'FT_1X2','home',0.5,'{x}','t'), ($1,'FT_1X2','draw',0.3,'{x}','t'), ($1,'FT_1X2','away',0.2,'{x}','t')`, [aetId]);
+await q("update public.matches set kickoff_at = now() - interval '3 hours' where id=$1", [aetId]);
+await q("select public.ingest_fixtures('api-football', $1::jsonb)", [aetFixture("finished", { kickoff_at: new Date(Date.now() - 3 * 3600000).toISOString(), home_score: 2, away_score: 1, decided_in: "extra_time", regular_home_score: 1, regular_away_score: 1 })]);
+const aet = (await q("select decided_in, regular_home_score, regular_away_score from public.matches where id=$1", [aetId])).rows[0];
+ok("import : fin du match et score du temps réglementaire enregistrés", aet.decided_in === "extra_time" && aet.regular_home_score === 1 && aet.regular_away_score === 1);
+const aetP = (await q("select selection, status::text, settlement_note from public.predictions where match_id=$1 order by selection", [aetId])).rows;
+ok("prolongation : 1X2 réglé sur le temps réglementaire (nul)", aetP.find((r) => r.selection === "draw").status === "won" && /prolongation/.test(aetP[0].settlement_note), JSON.stringify(aetP));
+await q("select public.ingest_fixtures('api-football', $1::jsonb)", [aetFixture("finished", { kickoff_at: new Date(Date.now() - 3 * 3600000).toISOString(), home_score: 2, away_score: 1 })]);
+ok("import ultérieur sans détail : informations conservées", (await q("select decided_in from public.matches where id=$1", [aetId])).rows[0].decided_in === "extra_time");
+ok("performance des sources : recalcul sur le temps réglementaire", (await q("select private.refresh_source_performance() n")).rows[0].n === 5);
+
+// Administration du règlement
+await as(S, async () => await expectError("non-administrateur : vue du règlement refusée", () => q("select public.admin_settlement_overview()"), "administrateurs"));
+await q("insert into public.user_roles (user_id, role) values ($1, 'admin')", [F]);
+await as(F, async () => {
+  const ov = (await q("select public.admin_settlement_overview() r")).rows[0].r;
+  ok("vue du règlement : compteurs par source et value bets", ov.predictions.engine.won > 0 && ov.predictions.consensus.lost > 0 && ov.value.won > 0 && Array.isArray(ov.unsettled), JSON.stringify(ov).slice(0, 300));
+  ok("vue du règlement : rencontres non réglables listées avec le motif", ov.unsettled.some((u) => /Score final non transmis/.test(u.note)));
+  const sw = (await q("select public.admin_settle_now() r")).rows[0].r;
+  ok("balayage manuel : état enregistré et journalisé", typeof sw.matches === "number" && sw.lastSweepAt
+    && (await q("select count(*)::int n from public.audit_logs where action='settlement.sweep'")).rows[0].n === 1);
+});
+await q("delete from public.user_roles where user_id=$1", [F]);
+
 console.log("\nSecret des tâches planifiées");
 const secret = (await q("select value from private.app_secrets where name='cron_secret'")).rows[0].value;
 ok("secret généré (64 caractères hexadécimaux)", /^[0-9a-f]{64}$/.test(secret));
