@@ -22,12 +22,14 @@ const JOB_LABELS: Record<SyncJob, string> = {
   standings: "Classements",
   odds: "Cotes",
   history: "Historique des saisons",
+  live: "Matchs en direct",
 };
 
 const SCHEDULE = [
   ["Calendrier des 7 prochains jours", "chaque nuit à 03:10 (UTC)"],
   ["Classements", "chaque nuit à 03:40 (UTC)"],
   ["Scores et statuts", "toutes les heures, de 10 h à 1 h (UTC)"],
+  ["Matchs en direct", "pendant les matchs uniquement, selon l'intervalle et le budget de l'onglet « Alertes et direct »"],
   ["Cotes", "chaque jour à 09:20 (UTC)"],
   ["Historique des saisons (2 compétitions)", "chaque nuit à 02:40 (UTC)"],
   ["Moteur statistique", "04:15, 10:15 et 16:15 (UTC)"],

@@ -3,12 +3,17 @@ import { generateDemoDay, type DemoDay } from "@/services/demo/generator";
 import { demoAiAnalyses } from "@/services/demo/aiDemo";
 import { AiRequestError } from "./aiView";
 import { ComboRequestError, oddsRowsFromInsight } from "./combosView";
+import { DEFAULT_ALERT_SETTINGS, valueCandidates, valueFlags } from "@/lib/stats/valueBets";
+import { demoLive } from "@/services/demo/liveDemo";
+import type { ValueBet } from "@/types/value";
 import { parsePerformance } from "./consensusView";
 import { DEFAULT_CONSENSUS_SETTINGS } from "@/types/consensus";
 import type { DataSource } from "./DataSource";
 import { AI_PROVIDERS_NOT_CONFIGURED, enforceHonestStatus } from "./providerStatus";
 
 const cache = new Map<string, DemoDay>();
+
+const notAfter = (iso: string, limit: number) => new Date(Math.min(Date.parse(iso), limit)).toISOString();
 
 function dayData(day: Date): DemoDay {
   const key = day.toISOString().slice(0, 10);
@@ -86,6 +91,61 @@ export const demoDataSource: DataSource = {
   },
   async deleteSavedCombination() {
     throw new ComboRequestError("Mode démonstration : aucune combinaison enregistrée.", "demo");
+  },
+  async getValueBets() {
+    const now = Date.now();
+    const s = DEFAULT_ALERT_SETTINGS;
+    const days = [0, 1, 2].map((n) => {
+      const d = new Date();
+      d.setDate(d.getDate() + n);
+      return dayData(d).dashboard.insights;
+    });
+    const bets: ValueBet[] = [];
+    for (const i of days.flat()) {
+      if (i.match.status !== "scheduled" || new Date(i.match.kickoff).getTime() <= now || i.engine?.status !== "published") continue;
+      // Démonstration : seules les cotes 1X2 fictives existent, aucune autre cote n'est inventée
+      for (const c of valueCandidates(i.engine.markets, oddsRowsFromInsight(i), s.valueMinEv)) {
+        bets.push({
+          id: `${i.match.id}|${c.market}|${c.selection}`,
+          matchId: i.match.id,
+          kickoff: i.match.kickoff,
+          home: i.match.home.name,
+          away: i.match.away.name,
+          competition: i.competition.name,
+          market: c.market,
+          selection: c.selection,
+          label: c.label,
+          bookmaker: c.bookmaker,
+          odds: c.odds,
+          modelProbability: c.modelProbability,
+          marketProbability: c.marketProbability,
+          expectedValue: c.expectedValue,
+          edge: c.marketProbability != null ? c.modelProbability - c.marketProbability : null,
+          flags: valueFlags(c, i.match.dataQuality.score, i.engine.uncertainty?.level ?? null, s),
+          dataQuality: i.match.dataQuality.score,
+          uncertainty: i.engine.uncertainty?.level ?? null,
+          // Le moteur de démonstration date ses sorties du début du jour du match : jamais dans le futur
+          firstDetectedAt: notAfter(i.engine.generatedAt, now),
+          firstOdds: c.odds,
+          firstExpectedValue: c.expectedValue,
+          lastSeenAt: notAfter(i.odds?.observedAt ?? i.engine.generatedAt, now),
+        });
+      }
+    }
+    return { bets: bets.sort((a, b) => b.expectedValue - a.expectedValue), settings: s, generatedAt: new Date().toISOString(), fictional: true };
+  },
+  async getLiveBoard() {
+    const now = new Date();
+    const from = now.getTime() - 5 * 3600_000;
+    const to = now.getTime() + 3 * 3600_000;
+    const matches = dayData(now)
+      .dashboard.insights.filter((i) => {
+        const k = new Date(i.match.kickoff).getTime();
+        return k >= from && k <= to;
+      })
+      .map((i) => demoLive(i, now))
+      .filter((m) => m.status !== "finished" || new Date(m.insight.match.kickoff).getTime() >= now.getTime() - 4 * 3600_000);
+    return { matches, generatedAt: now.toISOString(), cadenceMinutes: null, liveEnabled: true, fictional: true };
   },
   async requestAiAnalysis() {
     throw new AiRequestError(

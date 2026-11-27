@@ -60,6 +60,33 @@ describe("API-Football", () => {
     expect(calls[0]).toContain("date=2026-11-21");
   });
 
+  it("matchs en cours : minute et phase, une seule requête filtrée sur les compétitions suivies", async () => {
+    const calls: string[] = [];
+    const liveItem = { ...AF_FIXTURE, fixture: { ...AF_FIXTURE.fixture, status: { short: "2H", elapsed: 67 } } };
+    const other = { ...liveItem, league: { id: 999 }, fixture: { ...liveItem.fixture, id: 5 } };
+    const http: HttpClient = async (url) => (calls.push(url), { status: 200, headers: {}, body: { errors: [], response: [liveItem, other] } });
+    const out = await apiFootballAdapter(http).live!("k", [{ id: "c", code: "civ-ligue-1", name: "Ligue 1", country: "CI", externalId: "386" }]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("live=all");
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ status: "live", elapsed: 67, live_phase: "2H" });
+    expect(mapApiFootballFixture(AF_FIXTURE, "x")).toMatchObject({ elapsed: null, live_phase: null });
+  });
+
+  it("état de matchs précis : identifiants groupés par 20", async () => {
+    const calls: string[] = [];
+    const http: HttpClient = async (url) => (calls.push(url), { status: 200, headers: {}, body: { errors: [], response: [AF_FIXTURE] } });
+    const ids = Array.from({ length: 25 }, (_, i) => String(i + 1));
+    const out = await apiFootballAdapter(http).byIds!(
+      "k",
+      [{ id: "c", code: "civ-ligue-1", name: "Ligue 1", country: "CI", externalId: "386" }],
+      ids,
+    );
+    expect(calls).toHaveLength(2);
+    expect(decodeURIComponent(calls[0])).toContain("ids=1-2-3");
+    expect(out[0].status).toBe("finished");
+  });
+
   it("transforme les erreurs applicatives (statut 200) en erreurs typées", async () => {
     const http = fake({ "/fixtures": { errors: { requests: "You have reached the request limit for the day" }, response: [] } });
     await expect(

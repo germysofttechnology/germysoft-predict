@@ -26,6 +26,8 @@ export interface AccountPlan {
 export interface NotificationPrefs {
   odds_alerts: boolean;
   analysis_done: boolean;
+  /** Absent sur les comptes créés avant la phase 8 : actif par défaut */
+  match_updates?: boolean;
   email: boolean;
 }
 

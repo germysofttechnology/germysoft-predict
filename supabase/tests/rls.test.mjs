@@ -152,7 +152,7 @@ await expectError("« connecté » sans test horodaté refusé", () => q("update
 await expectError("clé secrète dans settings refusée", () => q(`update public.provider_status set settings='{"api_key":"sk-xxx"}' where id='openai'`), "provider_no_secret_in_settings");
 ok("« connecté » avec test horodaté accepté", (await q("update public.provider_status set state='connected', last_checked_at=now() where id='openai' returning id")).rows.length === 1);
 await as(A, async () => {
-  ok("utilisateur lit les statuts", (await q("select id from public.provider_status")).rows.length === 8);
+  ok("utilisateur lit les statuts (dont l'envoi d'e-mails)", (await q("select id from public.provider_status")).rows.length === 9);
   ok("utilisateur ne modifie pas les statuts", (await q("update public.provider_status set enabled=true where id='openai' returning id")).rows.length === 0);
   await expectError("utilisateur ne peut pas forcer l'état", () => q("update public.provider_status set state='connected' where id='openai'"), "permission denied");
 });
@@ -643,6 +643,165 @@ await as(S, async () => {
   ok("suppression de la combinaison → favori retiré", (await q("select count(*)::int n from public.favorites where entity_id=$1", [id2])).rows[0].n === 0);
 });
 await as(null, async () => await expectError("visiteur : enregistrement interdit", () => q("select public.save_combination('x', $1::jsonb)", [legsOk]), "permission denied"));
+
+console.log("\nPhase 8 : value bets, direct et notifications");
+// Parité SQL / TypeScript de la détection
+const VV = JSON.parse(fs.readFileSync(new URL("./value_vectors.json", import.meta.url), "utf8"));
+for (const v of VV) {
+  const rows = (await q("select * from private.value_candidates($1::jsonb, $2::jsonb, $3)", [JSON.stringify(v.markets), JSON.stringify(v.odds), v.minEv])).rows;
+  const same = rows.length === v.expected.length && rows.every((r, i) => {
+    const e = v.expected[i];
+    const close = (a, b) => (a == null && b == null) || (a != null && b != null && Math.abs(a - b) < 1e-9);
+    return r.market === e.market && r.selection === e.selection && r.bookmaker === e.bookmaker && r.label === e.label && close(r.odds, e.odds)
+      && close(r.model_probability, e.modelProbability) && close(r.market_probability, e.marketProbability) && close(r.expected_value, e.expectedValue);
+  });
+  ok(`parité value bets : ${v.name}`, same, JSON.stringify(rows));
+}
+
+ok("notification : alerte de cote refusée pendant l'auto-exclusion", (await q("select private.notify($1, 'odds', 'odds_alerts', 't', 'b', null, 'test-se') r", [A])).rows[0].r === false);
+ok("notification : information de match maintenue pendant l'auto-exclusion", (await q("select private.notify($1, 'match', 'match_updates', 't', 'b', null, 'test-se2') r", [A])).rows[0].r === true);
+ok("notification : jamais deux fois la même clé", (await q("select private.notify($1, 'match', 'match_updates', 't', 'b', null, 'test-se2') r", [A])).rows[0].r === false);
+
+const vm = await newMatch("2 days");
+await q("insert into public.external_refs (provider, entity_type, external_id, entity_id) values ('api-football', 'match', 'live-777', $1)", [vm]);
+await q("insert into public.favorites (user_id, entity_type, entity_id, label) values ($1, 'match', $2, 'Match suivi'), ($3, 'team', $4, 'Équipe suivie'), ($5, 'competition', $6, 'Compétition suivie')", [B, vm, S, t1, F, compId]);
+await q(`update public.profiles set notification_prefs = '{"odds_alerts": true, "analysis_done": true, "email": true}' where id = $1`, [B]);
+const engineMarkets = [
+  { market: "FT_1X2", selection: "home", label: "Victoire domicile", probability: 0.55 },
+  { market: "FT_1X2", selection: "draw", label: "Match nul", probability: 0.25 },
+  { market: "FT_1X2", selection: "away", label: "Victoire extérieur", probability: 0.2 },
+  { market: "OU_2.5", selection: "over", label: "Plus de 2,5 buts", probability: 0.6 },
+  { market: "OU_2.5", selection: "under", label: "Moins de 2,5 buts", probability: 0.4 },
+];
+const eo1 = (await q(`insert into public.engine_outputs (match_id, engine_run_id, engine_version, status, probabilities, uncertainty_level, payload)
+  values ($1, $2, 'gs-test', 'published', '{"home":0.55,"draw":0.25,"away":0.2}', 'modérée', $3::jsonb) returning id`,
+  [vm, engineRun, JSON.stringify({ markets: engineMarkets })])).rows[0].id;
+ok("moteur publié sans cote : aucun value bet", (await q("select count(*)::int n from public.value_signals where match_id=$1", [vm])).rows[0].n === 0);
+const oddsRows = (h, home, draw, away) => JSON.stringify(["home", "draw", "away"].map((sel, i) => ({ match_id: vm, market: "FT_1X2", selection: sel, bookmaker: "Alpha", odds: [home, draw, away][i], observed_at: new Date(Date.now() - h * 3600_000).toISOString() })));
+await q("select public.ingest_odds('the-odds-api', $1::jsonb)", [oddsRows(5, 2.2, 3.4, 4.5)]);
+let vs = (await q("select * from public.value_signals where match_id=$1 and active", [vm])).rows;
+ok("import de cotes : value bet détecté (victoire domicile)", vs.length === 1 && vs[0].selection === "home" && Math.abs(vs[0].expected_value - (0.55 * 2.2 - 1)) < 1e-9 && vs[0].flags.length === 0, JSON.stringify(vs));
+ok("value bet : probabilité du marché sans marge", Math.abs(vs[0].market_probability - (1 / 2.2) / (1 / 2.2 + 1 / 3.4 + 1 / 4.5)) < 1e-9);
+const notes = async (uid, kind) => (await q("select title, body, link, dedup_key, email_status from public.notifications where user_id=$1 and kind=$2 order by created_at", [uid, kind])).rows;
+let nb = await notes(B, "odds");
+ok("Premium abonné à la rencontre : notifié du value bet", nb.length === 1 && nb[0].title.startsWith("Value bet : ") && nb[0].link === "/value-bets" && /pas un gain garanti/.test(nb[0].body), JSON.stringify(nb));
+ok("notification : texte en français (cote, pourcentages)", /à 2,20 \(Alpha\)/.test(nb[0].body) && /55,0 %/.test(nb[0].body), nb[0]?.body);
+ok("e-mail demandé : notification en attente d'envoi", nb[0].email_status === "pending");
+ok("Starter abonné à l'équipe : pas d'alerte value (réservée à Premium)", (await notes(S, "odds")).length === 0);
+ok("Free abonné à la compétition : pas d'alerte value", (await notes(F, "odds")).length === 0);
+
+await q("select public.ingest_odds('the-odds-api', $1::jsonb)", [oddsRows(3, 2.5, 3.3, 4.4)]);
+vs = (await q("select * from public.value_signals where match_id=$1", [vm])).rows;
+ok("nouvelle cote : valeurs courantes mises à jour, première détection conservée", vs.length === 1 && vs[0].odds === 2.5 && vs[0].first_odds === 2.2 && vs[0].peak_expected_value > vs[0].first_expected_value, JSON.stringify(vs));
+ok("pas de nouvelle notification pour le même value bet", (await notes(B, "odds")).length === 1);
+await expectError("première détection immuable", () => q("update public.value_signals set first_odds = 9 where match_id=$1", [vm]), "immuable");
+
+await q("select public.ingest_odds('the-odds-api', $1::jsonb)", [oddsRows(1, 1.6, 3.6, 4.6)]);
+ok("cote effondrée : value bet désactivé", (await q("select count(*)::int n from public.value_signals where match_id=$1 and active", [vm])).rows[0].n === 0);
+const mv = (await notes(S, "odds")).filter((n) => n.title.startsWith("Mouvement de cote"));
+ok("mouvement de cote notifié aux abonnés de l'équipe", mv.length >= 1 && /depuis l'ouverture/.test(mv[0].body), JSON.stringify(mv));
+ok("mouvement de cote : abonné à la compétition non notifié", (await notes(F, "odds")).length === 0);
+
+await as(B, async () => ok("Premium lit les value bets", (await q("select id from public.value_signals")).rows.length >= 1));
+await as(S, async () => ok("Starter ne lit pas les value bets", (await q("select id from public.value_signals")).rows.length === 0));
+await as(null, async () => await expectError("visiteur : value bets interdits", () => q("select id from public.value_signals"), "permission denied"));
+
+await q("select public.ingest_odds('the-odds-api', $1::jsonb)", [oddsRows(0.5, 2.4, 3.4, 4.5)]);
+ok("cote revenue : value bet réactivé", (await q("select count(*)::int n from public.value_signals where match_id=$1 and active", [vm])).rows[0].n === 1);
+await q(`insert into public.engine_outputs (match_id, engine_run_id, engine_version, status, probabilities, uncertainty_level, payload)
+  values ($1, $2, 'gs-test', 'published', '{"home":0.3,"draw":0.3,"away":0.4}', 'élevée', $3::jsonb)`,
+  [vm, engineRun, JSON.stringify({ markets: [{ market: "FT_1X2", selection: "away", label: "Victoire extérieur", probability: 0.4 }] })]);
+vs = (await q("select engine_output_id, selection, active, flags from public.value_signals where match_id=$1 order by id", [vm])).rows;
+ok("nouvelle sortie du moteur : anciens signaux désactivés, nouveau signal signalé (incertitude élevée)",
+  vs.find((x) => x.engine_output_id === eo1).active === false && vs.some((x) => x.engine_output_id !== eo1 && x.active && x.selection === "away" && x.flags.includes("uncertainty")), JSON.stringify(vs));
+ok("signal avec drapeau : aucune notification", (await notes(B, "odds")).filter((n) => n.dedup_key.includes(":away")).length === 0);
+
+// Direct : coup d'envoi, minute, but, score final
+await q(`update public.profiles set notification_prefs = '{"match_updates": false}' where id = $1`, [F]);
+await q("update public.matches set status='live', kickoff_at = now() - interval '20 minutes', home_score=0, away_score=0 where id=$1", [vm]);
+ok("coup d'envoi : value bets désactivés", (await q("select count(*)::int n from public.value_signals where match_id=$1 and active", [vm])).rows[0].n === 0);
+ok("coup d'envoi notifié aux abonnés du match et de l'équipe", (await notes(B, "match")).some((n) => n.title.startsWith("Coup d'envoi")) && (await notes(S, "match")).some((n) => n.title.startsWith("Coup d'envoi")));
+ok("abonné à la compétition : pas d'information de match", (await notes(F, "match")).length === 0);
+ok("état en direct transmis par le fournisseur", (await q("select public.ingest_live_state('api-football', $1::jsonb) n", [JSON.stringify([{ external_id: "live-777", elapsed: 34, phase: "1H" }, { external_id: "inconnu", elapsed: 3 }])])).rows[0].n === 1);
+let lm = (await q("select live_minute, live_phase, live_updated_at from public.matches where id=$1", [vm])).rows[0];
+ok("minute et phase enregistrées", lm.live_minute === 34 && lm.live_phase === "1H" && lm.live_updated_at, JSON.stringify(lm));
+await q("update public.matches set home_score=1 where id=$1", [vm]);
+ok("but notifié à l'abonné du match seulement (avec la minute)", (await notes(B, "match")).some((n) => n.title.startsWith("But") && /1 – 0 \(34e minute\)/.test(n.body)) && !(await notes(S, "match")).some((n) => n.title.startsWith("But")));
+await q("update public.matches set home_score=1 where id=$1", [vm]);
+ok("score inchangé : pas de doublon", (await notes(B, "match")).filter((n) => n.title.startsWith("But")).length === 1);
+await q("update public.matches set status='finished', home_score=2, away_score=1 where id=$1", [vm]);
+lm = (await q("select live_minute, live_phase from public.matches where id=$1", [vm])).rows[0];
+ok("fin du match : minute effacée", lm.live_minute === null && lm.live_phase === null);
+ok("score final notifié", (await notes(S, "match")).some((n) => n.title.startsWith("Score final") && /2 – 1/.test(n.body)));
+
+// Analyse IA terminée
+const aiRun = (await q("insert into public.analysis_runs (match_id, requested_by, status, kind, started_at) values ($1, $2, 'running', 'ai', now()) returning id", [cm, B])).rows[0].id;
+await q("update public.analysis_runs set status='done', finished_at=now() where id=$1", [aiRun]);
+const an = await notes(B, "analysis");
+ok("analyse IA terminée : demandeur notifié avec le lien de la rencontre", an.length === 1 && an[0].link.startsWith("/predictions?date=") && an[0].link.endsWith(`&match=${cm}`), JSON.stringify(an));
+
+// Lecture et droits des notifications
+await as(B, async () => {
+  ok("utilisateur : marque une notification comme lue", (await q("update public.notifications set read_at=now() where user_id=$1 and kind='analysis' returning id", [B])).rows.length === 1);
+  await expectError("utilisateur : clé de dédoublonnage non modifiable", () => q("update public.notifications set dedup_key='x' where user_id=$1", [B]), "permission denied");
+  await expectError("utilisateur : création directe interdite", () => q("insert into public.notifications (user_id, kind, title) values ($1, 'system', 'x')", [B]), "permission denied");
+  await expectError("utilisateur : envoi des e-mails interdit", () => q("select * from public.email_claim_batch(10)"), "permission denied");
+  await expectError("utilisateur : état en direct interdit", () => q("select public.ingest_live_state('api-football', '[]')"), "permission denied");
+  await expectError("utilisateur : fonctions internes interdites", () => q("select private.refresh_value_signals($1)", [vm]), "permission denied");
+});
+await as(S, async () => ok("utilisateur ne voit que ses notifications", (await q("select distinct user_id from public.notifications")).rows.every((r) => r.user_id === S)));
+
+// E-mails
+const claimed = (await q("select * from public.email_claim_batch(50)")).rows;
+ok("e-mails : lot réservé avec l'adresse du profil", claimed.length >= 2 && claimed.every((c) => c.email === "b@test.ci"), JSON.stringify(claimed.map((c) => c.title)));
+ok("e-mails : lot réservé non relivré", (await q("select count(*)::int n from public.email_claim_batch(50)")).rows[0].n === 0);
+await q("select public.email_mark($1, true)", [claimed[0].id]);
+await q("select public.email_mark($1, false, 'Adresse refusée')", [claimed[1].id]);
+const es = (await q("select email_status, emailed_at, email_error from public.notifications where id = any($1::uuid[]) order by email_status", [[claimed[0].id, claimed[1].id]])).rows;
+ok("e-mails : envoi et échec enregistrés", es[0].email_status === "failed" && es[0].email_error === "Adresse refusée" && es[1].email_status === "sent" && es[1].emailed_at, JSON.stringify(es));
+await q("update public.notifications set email_status='pending', created_at = now() - interval '2 days' where id=$1", [claimed[1].id]);
+const mt = (await q("select private.run_alerts_maintenance() r")).rows[0].r;
+ok("maintenance : e-mails non envoyés sous 24 h abandonnés", mt.emails_skipped >= 1 && (await q("select email_status from public.notifications where id=$1", [claimed[1].id])).rows[0].email_status === "skipped", JSON.stringify(mt));
+await q("select public.email_record_health(false, null, 'RESEND_API_KEY absente de Supabase Secrets.')");
+ok("e-mail sans clé : « configuration requise », jamais « connecté »", (await q("select state from public.provider_status where id='resend'")).rows[0].state === "missing_config");
+
+// Synchronisation en direct : uniquement pendant les matchs, dans le budget
+const live = await newMatch("-30 minutes");
+await q("update public.matches set status='live' where id=$1", [live]);
+await q("update public.provider_status set enabled = false where kind='sports_data'");
+await q("update public.provider_status set enabled = true where id = 'api-football'");
+await q(`update public.competitions set provider_refs = provider_refs || '{"api-football": "39"}' where id = $1`, [compId]);
+await q(`update public.app_settings set value = '{"enabled": true, "intervalMinutes": 10, "dailyBudget": 2}' where key='live'`);
+ok("direct : synchronisation due pendant un match", (await q("select private.live_sync_due() r")).rows[0].r === true);
+await q("insert into public.sync_runs (provider_id, job, status, started_at) values ('api-football', 'live', 'success', now() - interval '4 minutes')");
+ok("direct : pas avant l'intervalle", (await q("select private.live_sync_due() r")).rows[0].r === false);
+await q("update public.sync_runs set started_at = now() - interval '11 minutes' where job='live'");
+ok("direct : de nouveau due après l'intervalle", (await q("select private.live_sync_due() r")).rows[0].r === true);
+await q(`update public.app_settings set value = '{"enabled": true, "intervalMinutes": 10, "dailyBudget": 0}' where key='live'`);
+ok("direct : budget journalier respecté", (await q("select private.live_sync_due() r")).rows[0].r === false);
+await q(`update public.app_settings set value = '{"enabled": false, "intervalMinutes": 10, "dailyBudget": 24}' where key='live'`);
+ok("direct : désactivable", (await q("select private.live_sync_due() r")).rows[0].r === false);
+await q("update public.matches set status='finished' where id=$1", [live]);
+await q("update public.provider_status set enabled = false where kind='sports_data'");
+
+// Réglages administrateur
+await as(S, async () => await expectError("non-administrateur : réglages refusés", () => q(`select public.admin_set_alert_settings('{"valueMinEv": 0.05}')`), "administrateurs"));
+await q("insert into public.user_roles (user_id, role) values ($1, 'admin')", [F]);
+await as(F, async () => {
+  const r = (await q(`select public.admin_set_alert_settings('{"valueMinEv": 0.04, "valueMinDataQuality": 50}') r`)).rows[0].r;
+  ok("réglages des alertes enregistrés et fusionnés", r.valueMinEv === 0.04 && r.valueMinDataQuality === 50 && r.valueMaxEdge === 0.15, JSON.stringify(r));
+  await expectError("réglage inconnu refusé", () => q(`select public.admin_set_alert_settings('{"kelly": 0.5}')`), "inconnu");
+  await expectError("réglage hors bornes refusé", () => q(`select public.admin_set_alert_settings('{"valueMinDataQuality": 50.5}')`), "nombre entier");
+  await expectError("réglage non numérique refusé", () => q(`select public.admin_set_live_settings('{"intervalMinutes": "10"}')`), "numérique");
+  ok("réglages du direct enregistrés", (await q(`select public.admin_set_live_settings('{"enabled": true, "dailyBudget": 30}') r`)).rows[0].r.dailyBudget === 30);
+  await expectError("expéditeur invalide refusé", () => q(`select public.admin_set_email_settings('{"from": "pas une adresse"}')`), "adresse attendue");
+  ok("expéditeur enregistré", (await q(`select public.admin_set_email_settings('{"from": "GermySoft-Predict <alertes@germysoft.ci>"}') r`)).rows[0].r.from === "GermySoft-Predict <alertes@germysoft.ci>");
+  const ov = (await q("select public.admin_alerts_overview() r")).rows[0].r;
+  ok("vue d'ensemble des alertes", typeof ov.value_active === "number" && ov.emails_24h && typeof ov.live_runs_today === "number" && ov.live_last_run?.status === "success", JSON.stringify(ov));
+  const rc = (await q("select public.admin_recompute_value_bets() r")).rows[0].r;
+  ok("recalcul des value bets", typeof rc.matches === "number" && typeof rc.signals === "number", JSON.stringify(rc));
+});
+await q("delete from public.user_roles where user_id=$1", [F]);
 
 console.log("\nSecret des tâches planifiées");
 const secret = (await q("select value from private.app_secrets where name='cron_secret'")).rows[0].value;

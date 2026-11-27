@@ -8,6 +8,8 @@
  *   results           Scores et statuts de la veille et du jour
  *   standings         Classements des compétitions associées
  *   odds              Cotes (The Odds API) rapprochées des matchs à venir
+ *   live              Matchs en cours : score, statut, minute et phase (planifiée seulement pendant les matchs,
+ *                     dans le budget journalier fixé par l'administrateur)
  *   history           Saisons complètes (apprentissage du moteur) : « competition » + « seasons » (1 à 3),
  *                     ou, sans compétition, les « limit » compétitions dont l'historique est le plus ancien
  *
@@ -23,10 +25,10 @@ import { sportmonksAdapter } from "./lib/sportmonks.ts";
 import { theOddsApiAdapter } from "./lib/theOddsApi.ts";
 import { pickExactCandidate, SEARCH_HINTS } from "./lib/hints.ts";
 import { findMatch } from "./lib/matching.ts";
-import { ProviderError, type CompetitionRef, type HealthResult, type SportsAdapter } from "./lib/types.ts";
+import { ProviderError, type CompetitionRef, type HealthResult, type NormalizedFixture, type SportsAdapter } from "./lib/types.ts";
 
-type Job = "health" | "map-competitions" | "fixtures" | "results" | "standings" | "odds" | "history";
-const JOBS: Job[] = ["health", "map-competitions", "fixtures", "results", "standings", "odds", "history"];
+type Job = "health" | "map-competitions" | "fixtures" | "results" | "standings" | "odds" | "history" | "live";
+const JOBS: Job[] = ["health", "map-competitions", "fixtures", "results", "standings", "odds", "history", "live"];
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -223,6 +225,42 @@ async function jobFixtures(db: SupabaseClient, provider: string, key: string, fr
   return { from, to, fetched: fixtures.length, ...(data as Record<string, unknown>), match_ids: undefined };
 }
 
+async function jobLive(db: SupabaseClient, provider: string, key: string) {
+  const comps = await mappedCompetitions(db, provider);
+  if (!comps.length) return { skipped: true, reason: "Aucune compétition associée à ce fournisseur." };
+  const adapter = SPORTS[provider];
+  let fixtures: NormalizedFixture[];
+  if (adapter.live) {
+    fixtures = await adapter.live(key, comps);
+    // Matchs encore « en cours » chez nous mais absents du flux : récupérer leur état final
+    const { data: stale, error } = await db.from("matches").select("provider_refs").eq("status", "live").limit(200);
+    if (error) throw new Error(error.message);
+    const seen = new Set(fixtures.map((f) => f.external_id));
+    const missing = (stale ?? [])
+      .map((m) => (m.provider_refs as Record<string, string> | null)?.[provider])
+      .filter((id): id is string => Boolean(id) && !seen.has(id as string));
+    if (missing.length && adapter.byIds) fixtures.push(...(await adapter.byIds(key, comps, missing.slice(0, 40))));
+  } else {
+    // Fournisseur sans flux en direct : matchs du jour (et de la veille juste après minuit)
+    const from = new Date().getUTCHours() < 4 ? shiftDays(-1) : today();
+    fixtures = await adapter.fixtures(key, comps, from, today());
+  }
+  const { data, error } = await db.rpc("ingest_fixtures", { _provider: provider, _fixtures: fixtures });
+  if (error) throw new Error(`Import impossible : ${error.message}`);
+  const states = fixtures
+    .filter((f) => f.status === "live")
+    .map((f) => ({ external_id: f.external_id, elapsed: f.elapsed ?? null, phase: f.live_phase ?? null }));
+  const { data: updated, error: e2 } = await db.rpc("ingest_live_state", { _provider: provider, _rows: states });
+  if (e2) throw new Error(`État en direct non enregistré : ${e2.message}`);
+  return {
+    fetched: fixtures.length,
+    live: states.length,
+    live_state_updated: Number(updated ?? 0),
+    ...(data as Record<string, unknown>),
+    match_ids: undefined,
+  };
+}
+
 async function jobHistory(db: SupabaseClient, provider: string, key: string, options: { competition?: string; seasons?: number; limit?: number }) {
   const comps = await mappedCompetitions(db, provider);
   if (!comps.length) return { skipped: true, reason: "Aucune compétition associée à ce fournisseur : lancez d'abord « map-competitions »." };
@@ -399,6 +437,7 @@ Deno.serve(async (req) => {
       const days = Math.min(14, Math.max(1, Number(body?.days ?? 7)));
       result = await jobFixtures(db, provider, secret.value, shiftDays(-1), shiftDays(days));
     } else if (job === "results") result = await jobFixtures(db, provider, secret.value, shiftDays(-1), today());
+    else if (job === "live") result = await jobLive(db, provider, secret.value);
     else if (job === "standings") result = await jobStandings(db, provider, secret.value);
     else if (job === "history")
       result = await jobHistory(db, provider, secret.value, { competition: body?.competition, seasons: body?.seasons, limit: body?.limit });

@@ -5,6 +5,7 @@ import { UncertaintyBadge } from "@/components/engine/EngineBits";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ProbabilityBar, ProbabilityLegend } from "@/components/brand/ProbabilityBar";
 import { DemoTag } from "@/components/common/Panel";
+import { FollowButton } from "@/components/common/FollowButton";
 import { Badge } from "@/components/ui/badge";
 import { useDataSource } from "@/providers/DataSourceProvider";
 import { formatDecimal, formatDateTime, formatOdds, formatPercent, formatRelative, formatSigned, formatTime } from "@/lib/format";
@@ -228,6 +229,15 @@ export function MatchDetailDialog({ insight, onOpenChange }: { insight: MatchIns
               <p className="mt-3 text-xs text-muted-foreground">
                 Score {insight.match.dataQuality.score}/100. Les statistiques non fournies par la source ne sont jamais complétées artificiellement.
               </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 border-t px-6 py-4">
+              <p className="mr-auto basis-full text-[13px] text-muted-foreground sm:basis-auto">
+                Suivre une rencontre ou une équipe active ses notifications (coup d'envoi, buts, score final, cotes).
+              </p>
+              <FollowButton type="match" id={insight.match.id} label={`${insight.match.home.name} – ${insight.match.away.name}`} />
+              <FollowButton type="team" id={insight.match.home.id} label={insight.match.home.name} />
+              <FollowButton type="team" id={insight.match.away.id} label={insight.match.away.name} />
             </div>
 
             {insight.engine && (

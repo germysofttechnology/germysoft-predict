@@ -60,13 +60,14 @@ export function mapApiFootballFixture(item: Any, competitionCode: string): Norma
   const home = item?.teams?.home;
   const away = item?.teams?.away;
   if (!f?.id || !f?.date || !home?.id || !away?.id) return null;
+  const status = STATUS[f?.status?.short] ?? "scheduled";
   return {
     external_id: String(f.id),
     competition_code: competitionCode,
     season: item?.league?.season != null ? String(item.league.season) : null,
     round: item?.league?.round ?? null,
     kickoff_at: new Date(f.date).toISOString(),
-    status: STATUS[f?.status?.short] ?? "scheduled",
+    status,
     home: { external_id: String(home.id), name: home.name, logo_url: home.logo ?? null },
     away: { external_id: String(away.id), name: away.name, logo_url: away.logo ?? null },
     home_score: toInt(item?.goals?.home),
@@ -74,6 +75,8 @@ export function mapApiFootballFixture(item: Any, competitionCode: string): Norma
     ht_home_score: toInt(item?.score?.halftime?.home),
     ht_away_score: toInt(item?.score?.halftime?.away),
     venue: f?.venue?.name ?? null,
+    elapsed: status === "live" ? toInt(f?.status?.elapsed) : null,
+    live_phase: status === "live" ? (f?.status?.short ?? null) : null,
   };
 }
 
@@ -139,6 +142,34 @@ export function apiFootballAdapter(http: HttpClient): SportsAdapter {
           const code = byLeague.get(String(item?.league?.id));
           if (!code) continue;
           const f = mapApiFootballFixture(item, code);
+          if (f) out.push(f);
+        }
+      }
+      return out;
+    },
+
+    async live(key, competitions) {
+      const byLeague = new Map(competitions.map((c) => [String(c.externalId), c.code]));
+      // Une seule requête pour tous les matchs en cours, filtrés sur les compétitions suivies
+      const res = await get(`/fixtures?${qs({ live: "all", timezone: "UTC" })}`, key);
+      const out: NormalizedFixture[] = [];
+      for (const item of (res.body as Any).response) {
+        const code = byLeague.get(String(item?.league?.id));
+        const f = code ? mapApiFootballFixture(item, code) : null;
+        if (f) out.push(f);
+      }
+      return out;
+    },
+
+    async byIds(key, competitions, externalIds) {
+      const byLeague = new Map(competitions.map((c) => [String(c.externalId), c.code]));
+      const out: NormalizedFixture[] = [];
+      // Jusqu'à 20 identifiants par requête (limite documentée)
+      for (let i = 0; i < externalIds.length; i += 20) {
+        const res = await get(`/fixtures?${qs({ ids: externalIds.slice(i, i + 20).join("-"), timezone: "UTC" })}`, key);
+        for (const item of (res.body as Any).response) {
+          const code = byLeague.get(String(item?.league?.id));
+          const f = code ? mapApiFootballFixture(item, code) : null;
           if (f) out.push(f);
         }
       }

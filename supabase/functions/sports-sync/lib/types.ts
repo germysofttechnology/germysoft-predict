@@ -28,6 +28,10 @@ export interface NormalizedFixture {
   ht_home_score: number | null;
   ht_away_score: number | null;
   venue: string | null;
+  /** Minute de jeu transmise par le fournisseur (matchs en cours uniquement) */
+  elapsed?: number | null;
+  /** Phase du match selon le fournisseur (1H, HT, 2H, ET, P…) */
+  live_phase?: string | null;
 }
 
 export interface NormalizedStanding {
@@ -112,6 +116,10 @@ export interface SportsAdapter {
   /** Historique complet des dernières saisons (apprentissage du moteur statistique). */
   history(key: string, competition: CompetitionRef, seasons: number): Promise<HistoryResult>;
   searchCompetition(key: string, hint: SearchHint): Promise<CompetitionCandidate[]>;
+  /** Matchs en cours en une seule requête (si le fournisseur le permet). */
+  live?(key: string, competitions: CompetitionRef[]): Promise<NormalizedFixture[]>;
+  /** État de matchs précis (fin d'un match disparu du flux en direct). */
+  byIds?(key: string, competitions: CompetitionRef[], externalIds: string[]): Promise<NormalizedFixture[]>;
 }
 
 export interface HistoryResult {

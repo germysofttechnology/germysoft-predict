@@ -41,6 +41,8 @@ export function useNotifications() {
   return useQuery({
     queryKey: ["notifications", source.kind],
     queryFn: () => source.getNotifications(),
+    // Filet de sécurité si le temps réel est indisponible
+    refetchInterval: source.kind === "live" ? 120_000 : false,
   });
 }
 
@@ -80,4 +82,16 @@ export function useComboModels(insights: readonly MatchInsight[] | undefined) {
 export function useSavedCombinations(enabled = true) {
   const source = useDataSource();
   return useQuery({ queryKey: ["saved-combinations", source.kind], queryFn: () => source.getSavedCombinations(), enabled });
+}
+
+/** Value bets actifs (Premium et plus). */
+export function useValueBets(enabled = true) {
+  const source = useDataSource();
+  return useQuery({ queryKey: ["value-bets", source.kind], queryFn: () => source.getValueBets(), enabled, refetchInterval: 5 * 60_000 });
+}
+
+/** Rencontres en direct : actualisées toutes les 30 secondes tant que la page est visible. */
+export function useLiveBoard() {
+  const source = useDataSource();
+  return useQuery({ queryKey: ["live-board", source.kind], queryFn: () => source.getLiveBoard(), refetchInterval: 30_000, staleTime: 15_000 });
 }

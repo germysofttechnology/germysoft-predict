@@ -16,6 +16,8 @@
 │   • stats-engine      moteur statistique (déployé, voir ci-dessous)         │
 │   • ai-orchestrator   OpenAI · Claude · DeepSeek (déployé) + tests de       │
 │                       connexion réels → statut des fournisseurs             │
+│   • combinator        générateur de combinaisons et simulateur (déployé)    │
+│   • notify-email      notifications par e-mail via Resend (déployé)         │
 │   • settle-predictions  règlement après résultats officiels                 │
 │  pg_cron / files d'attente : traitements lourds asynchrones                 │
 └─────────────────────────────────────────────────────────────────────────────┘
@@ -29,15 +31,17 @@
 | `types/domain.ts` | Modèle de domaine multi-sports (matchs, qualité des données, estimations, consensus, cotes, statuts) |
 | `types/ai.ts` | Analyses des IA (contenu validé, réussite / échec par fournisseur, résultat d'une demande) |
 | `types/consensus.ts` | Consensus (entrées, poids, dispersion, divergences), performance des sources, réglages |
-| `lib/stats/` | Outils mathématiques de l'interface : cotes (marge, sans marge, EV), Brier/log loss, consensus, RNG déterministe |
+| `types/value.ts`, `types/live.ts` | Value bets (signal, avertissements, première détection) ; tableau du direct (minute, phase, score) |
+| `lib/stats/` | Outils mathématiques de l'interface : cotes (marge, sans marge, EV), Brier/log loss, consensus, value bets (copie de la détection SQL), estimation en direct, RNG déterministe |
 | `@engine` → `supabase/functions/_shared/engine/` | Moteur statistique pur, partagé entre l'Edge Function et le navigateur (démo) |
 | `@combos` → `supabase/functions/_shared/combos/` | Combinaisons (sélections, corrélations, générateur) et simulateur Monte-Carlo, partagés entre l'Edge Function `combinator` et la démo |
 | `services/data/` | Contrat `DataSource` + implémentations démo et live ; garde-fou `enforceHonestStatus` |
 | `services/demo/` | Catalogue d'équipes **fictives** et générateur de journée cohérent |
 | `services/supabase/` | Client public (null si non configuré) |
 | `providers/` | Thème, authentification (Supabase ou démo), source de données |
-| `components/` | `ui/` (primitives), `brand/` (logo, barre 1X2), `layout/`, `dashboard/`, `match/`, `combos/`, `common/` |
-| `pages/` | Connexion, Dashboard, Matchs du jour, Tous les matchs, Prédictions IA, Consensus IA, Analyse approfondie, Générateur de combinaisons, Simulateur, compte, administration, fiches modules, 404 |
+| `components/` | `ui/` (primitives), `brand/` (logo, barre 1X2), `layout/`, `dashboard/`, `match/`, `combos/`, `admin/`, `common/` (dont le bouton Suivre) |
+| `hooks/` | Requêtes TanStack Query (`useData`), notifications en temps réel (`useNotificationsRealtime`) |
+| `pages/` | Connexion, Dashboard, Matchs du jour, Tous les matchs, Prédictions IA, Consensus IA, Analyse approfondie, Générateur de combinaisons, Value Bets, Simulateur, Matchs en direct, Notifications, compte, administration, fiches modules, 404 |
 
 ## Principes
 
@@ -153,6 +157,31 @@ saved_combinations ◄─ save_combination (RPC) ─► favorites (limite de l'o
 | Cote juste | 1 / probabilité du modèle |
 | Espérance | Probabilité × produit des meilleures cotes − 1, si chaque sélection est cotée et sans rencontre en double |
 | Intervalle | Wilson à 95 % sur la fréquence simulée |
+
+## Value bets, direct et notifications (Phase 8)
+
+```
+engine_outputs ──(déclencheur)──┐
+ingest_odds ──► after_odds_ingest ┼─► refresh_value_signals ─► value_signals (Premium+)
+                                  │        └─ notify_value ─► private.notify ─► notifications
+                                  └─► check_odds_movement ─────────┘                │
+pg_cron 5 min ─► live_sync_due ? ─► sports-sync « live » ─► ingest_fixtures         │ Realtime
+                                                         └► ingest_live_state       ▼
+matches (statut, score) ──(déclencheur)─► coup d'envoi · but · score final ─► navigateur (toast)
+analysis_runs (terminée) ──(déclencheur)─► analyse disponible               │
+pg_cron 10 min ─► notify-email ─► email_claim_batch ─► Resend ─► email_mark ┘ (e-mail)
+```
+
+| Élément | Règle |
+| ------- | ----- |
+| Espérance | Probabilité du moteur × meilleure cote − 1, au moins `valueMinEv` (3 % par défaut) |
+| Marché sans marge | Moyenne des probabilités sans marge des bookmakers qui cotent toutes les issues |
+| Avertissements | Écart moteur − marché > `valueMaxEdge` ; qualité < `valueMinDataQuality` ; incertitude « élevée » ; jamais notifiés |
+| Notification de value bet | Nouveau signal sans avertissement, espérance ≥ `valueNotifyMinEv`, offre Premium+, favori rencontre, équipe ou compétition |
+| Mouvement de cote | Probabilité 1X2 sans marge déplacée d'au moins `oddsMovePoints` depuis l'ouverture, une alerte par sens et par jour |
+| Direct | Appel seulement si un match est en cours ou commence dans 15 minutes, après `intervalMinutes` et sous `dailyBudget` |
+| Estimation en direct | Score actuel + Poisson des buts attendus × temps restant / 93 ; indicative, non enregistrée |
+| E-mail | Préférence de l'utilisateur, statut Resend « Connecté » requis côté interface ; abandon après 24 h d'attente |
 
 ## Sécurité
 

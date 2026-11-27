@@ -1,6 +1,9 @@
 import { supabase } from "@/services/supabase/client";
 import type { Json } from "@/services/supabase/types";
 import type { AppNotification, MatchInsight, ModelSource, ProviderStatus } from "@/types/domain";
+import type { LiveMatch } from "@/types/live";
+import type { ValueBet } from "@/types/value";
+import { parseAlertSettings, type ValueFlag } from "@/lib/stats/valueBets";
 import type { DataSource, SetupRequired } from "./DataSource";
 import { AI_PROVIDERS_NOT_CONFIGURED, enforceHonestStatus } from "./providerStatus";
 import { buildDashboard, buildInsights, type MatchRow, type OddsRow } from "./liveBuilders";
@@ -37,7 +40,7 @@ export const STATS_PENDING_NOTE = "Pas encore analysé par le moteur statistique
 
 const MODEL_IDS: ModelSource[] = ["openai", "anthropic", "deepseek", "germysoft-stats"];
 
-const MATCH_COLUMNS = `id, sport_id, kickoff_at, status, home_score, away_score, data_quality, last_synced_at,
+const MATCH_COLUMNS = `id, sport_id, kickoff_at, status, home_score, away_score, data_quality, last_synced_at, live_minute, live_phase, live_updated_at,
   competition:competitions(id, code, name, country, sport_id),
   home:teams!matches_home_team_id_fkey(id, name, short_name),
   away:teams!matches_away_team_id_fkey(id, name, short_name)`;
@@ -66,10 +69,13 @@ async function fetchConsensus(matchIds: string[]): Promise<ConsensusRow[]> {
 }
 
 async function fetchDay(day: Date): Promise<MatchInsight[]> {
-  if (!supabase) return [];
   const start = new Date(day);
   start.setHours(0, 0, 0, 0);
-  const end = new Date(start.getTime() + 86_400_000);
+  return fetchRange(start, new Date(start.getTime() + 86_400_000));
+}
+
+async function fetchRange(start: Date, end: Date): Promise<MatchInsight[]> {
+  if (!supabase) return [];
   const { data, error } = await supabase
     .from("matches")
     .select(MATCH_COLUMNS)
@@ -183,7 +189,7 @@ export const liveDataSource: DataSource = {
     if (!supabase) return [];
     const { data, error } = await supabase
       .from("notifications")
-      .select("id, kind, title, body, created_at, read_at")
+      .select("id, kind, title, body, link, created_at, read_at")
       .order("created_at", { ascending: false })
       .limit(30);
     if (error) throw new Error(`Lecture des notifications impossible : ${error.message}`);
@@ -194,6 +200,7 @@ export const liveDataSource: DataSource = {
       createdAt: n.created_at,
       kind: n.kind === "account" ? "system" : n.kind,
       read: Boolean(n.read_at),
+      link: n.link ?? null,
     }));
   },
   async getAiAnalyses(insights) {
@@ -268,6 +275,106 @@ export const liveDataSource: DataSource = {
     if (!supabase) throw new ComboRequestError(NOT_CONFIGURED.reason, "not_configured");
     const { error } = await supabase.from("saved_combinations").delete().eq("id", id);
     if (error) throw new ComboRequestError(error.message);
+  },
+  async getValueBets() {
+    if (!supabase) return NOT_CONFIGURED;
+    const [signals, settings] = await Promise.all([
+      supabase
+        .from("value_signals")
+        .select(
+          `id, match_id, market, selection, label, bookmaker, odds, model_probability, market_probability, expected_value, flags, data_quality,
+           uncertainty_level, first_detected_at, first_odds, first_expected_value, last_seen_at,
+           match:matches(kickoff_at, status, competition:competitions(name), home:teams!matches_home_team_id_fkey(name), away:teams!matches_away_team_id_fkey(name))`,
+        )
+        .eq("active", true)
+        .order("expected_value", { ascending: false })
+        .limit(500),
+      supabase.from("app_settings").select("value").eq("key", "alerts").maybeSingle(),
+    ]);
+    if (signals.error) throw new Error(`Lecture des value bets impossible : ${signals.error.message}`);
+    if (settings.error) throw new Error(`Lecture des réglages impossible : ${settings.error.message}`);
+    const now = Date.now();
+    type Row = {
+      id: number;
+      match_id: string;
+      market: string;
+      selection: string;
+      label: string;
+      bookmaker: string;
+      odds: number;
+      model_probability: number;
+      market_probability: number | null;
+      expected_value: number;
+      flags: string[];
+      data_quality: number | null;
+      uncertainty_level: string | null;
+      first_detected_at: string;
+      first_odds: number;
+      first_expected_value: number;
+      last_seen_at: string;
+      match: {
+        kickoff_at: string;
+        status: string;
+        competition: { name: string } | null;
+        home: { name: string } | null;
+        away: { name: string } | null;
+      } | null;
+    };
+    const bets: ValueBet[] = ((signals.data ?? []) as unknown as Row[])
+      .filter((r) => r.match && r.match.status === "scheduled" && new Date(r.match.kickoff_at).getTime() > now)
+      .map((r) => ({
+        id: String(r.id),
+        matchId: r.match_id,
+        kickoff: r.match!.kickoff_at,
+        home: r.match!.home?.name ?? "Domicile",
+        away: r.match!.away?.name ?? "Extérieur",
+        competition: r.match!.competition?.name ?? "",
+        market: r.market,
+        selection: r.selection,
+        label: r.label,
+        bookmaker: r.bookmaker,
+        odds: Number(r.odds),
+        modelProbability: r.model_probability,
+        marketProbability: r.market_probability,
+        expectedValue: r.expected_value,
+        edge: r.market_probability != null ? r.model_probability - r.market_probability : null,
+        flags: (r.flags ?? []).filter((f): f is ValueFlag => ["edge", "quality", "uncertainty"].includes(f)),
+        dataQuality: r.data_quality,
+        uncertainty: r.uncertainty_level,
+        firstDetectedAt: r.first_detected_at,
+        firstOdds: Number(r.first_odds),
+        firstExpectedValue: r.first_expected_value,
+        lastSeenAt: r.last_seen_at,
+      }));
+    return { bets, settings: parseAlertSettings(settings.data?.value), generatedAt: new Date().toISOString(), fictional: false };
+  },
+  async getLiveBoard() {
+    if (!supabase) return NOT_CONFIGURED;
+    const now = Date.now();
+    const [insights, settings] = await Promise.all([
+      fetchRange(new Date(now - 5 * 3600_000), new Date(now + 3 * 3600_000)),
+      supabase.from("app_settings").select("value").eq("key", "live").maybeSingle(),
+    ]);
+    if (!insights.length && !(await hasConnectedSportsProvider())) return SPORTS_DATA_SETUP;
+    const live = (settings.data?.value ?? {}) as { enabled?: boolean; intervalMinutes?: number };
+    const matches: LiveMatch[] = insights
+      .filter((i) => i.match.status !== "finished" || new Date(i.match.kickoff).getTime() >= now - 4 * 3600_000)
+      .map((i) => ({
+        insight: i,
+        status: i.match.status,
+        score:
+          i.match.score && i.match.score.home != null && i.match.score.away != null ? { home: i.match.score.home, away: i.match.score.away } : null,
+        minute: i.match.live?.minute ?? null,
+        phase: i.match.live?.phase ?? null,
+        updatedAt: i.match.live?.updatedAt ?? (i.match.status === "scheduled" ? null : i.match.dataQuality.lastSyncAt),
+      }));
+    return {
+      matches,
+      generatedAt: new Date().toISOString(),
+      cadenceMinutes: typeof live.intervalMinutes === "number" ? live.intervalMinutes : null,
+      liveEnabled: live.enabled !== false,
+      fictional: false,
+    };
   },
   async requestAiAnalysis(matchId, options) {
     if (!supabase) throw new AiRequestError(NOT_CONFIGURED.reason, "not_configured");

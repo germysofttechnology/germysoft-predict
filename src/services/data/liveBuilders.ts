@@ -26,6 +26,9 @@ export interface MatchRow {
   away_score: number | null;
   data_quality: unknown;
   last_synced_at: string | null;
+  live_minute?: number | null;
+  live_phase?: string | null;
+  live_updated_at?: string | null;
   competition: { id: string; code: string; name: string; country: string | null; sport_id: string } | null;
   home: { id: string; name: string; short_name: string | null } | null;
   away: { id: string; name: string; short_name: string | null } | null;
@@ -122,6 +125,10 @@ export function buildInsights(rows: MatchRow[], odds: OddsRow[], statsNote: stri
           status,
           score: r.home_score != null || r.away_score != null ? { home: r.home_score, away: r.away_score } : null,
           dataQuality: parseDataQuality(r.data_quality, r.last_synced_at),
+          live:
+            r.live_updated_at || r.live_minute != null || r.live_phase
+              ? { minute: r.live_minute ?? null, phase: r.live_phase ?? null, updatedAt: r.live_updated_at ?? null }
+              : null,
         },
         competition,
         stats: null,

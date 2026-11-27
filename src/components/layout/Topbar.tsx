@@ -2,6 +2,7 @@ import { Bell, LogOut, Menu, Moon, Search, Settings, Sun, UserRound } from "luci
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMatchesOfDay, useNotifications } from "@/hooks/useData";
+import { useNotificationsRealtime } from "@/hooks/useNotificationsRealtime";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 import { isSetupRequired } from "@/services/data/DataSource";
@@ -116,6 +117,7 @@ function GlobalSearch() {
 }
 
 function Notifications() {
+  useNotificationsRealtime();
   const { data = [] } = useNotifications();
   const navigate = useNavigate();
   const unread = data.filter((n) => !n.read).length;
@@ -139,7 +141,11 @@ function Notifications() {
         {data.length ? (
           <div className="max-h-80 overflow-y-auto p-1">
             {data.map((n) => (
-              <DropdownMenuItem key={n.id} className="items-start gap-3 py-2.5" onSelect={() => navigate("/notifications")}>
+              <DropdownMenuItem
+                key={n.id}
+                className="items-start gap-3 py-2.5"
+                onSelect={() => navigate(n.link && n.link.startsWith("/") ? n.link : "/notifications")}
+              >
                 <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", n.read ? "bg-transparent" : "bg-primary")} />
                 <span className="min-w-0">
                   <span className="block text-sm font-medium">{n.title}</span>

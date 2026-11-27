@@ -1,5 +1,6 @@
 import { KeyRound, Moon, Sun } from "lucide-react";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -12,10 +13,15 @@ import type { NotificationPrefs } from "@/services/account";
 import { cn } from "@/lib/utils";
 
 const PREF_LABELS: Record<keyof NotificationPrefs, { title: string; hint: string }> = {
-  odds_alerts: { title: "Variations de cotes", hint: "Mouvements significatifs sur vos matchs et compétitions favoris." },
-  analysis_done: { title: "Analyses terminées", hint: "Quand une analyse que vous avez demandée est disponible." },
+  odds_alerts: {
+    title: "Cotes et value bets",
+    hint: "Mouvements de cotes sur les rencontres et équipes suivies ; value bets (offres Premium et plus) sur vos favoris. Suspendu pendant une auto-exclusion.",
+  },
+  match_updates: { title: "Rencontres suivies", hint: "Coup d'envoi et score final ; buts pour les rencontres suivies individuellement." },
+  analysis_done: { title: "Analyses terminées", hint: "Quand une analyse IA que vous avez demandée est disponible." },
   email: { title: "Recevoir aussi par e-mail", hint: "En plus des notifications dans l'application." },
 };
+const PREF_ORDER: (keyof NotificationPrefs)[] = ["odds_alerts", "match_updates", "analysis_done", "email"];
 
 function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
@@ -41,7 +47,18 @@ export default function Settings() {
   const { session, account, refreshAccount } = useAuth();
   const navigate = useNavigate();
   const isLive = session?.mode === "live";
-  const prefs: NotificationPrefs = account?.profile.notification_prefs ?? { odds_alerts: true, analysis_done: true, email: false };
+  const stored = account?.profile.notification_prefs;
+  const prefs: NotificationPrefs = { odds_alerts: true, analysis_done: true, match_updates: true, email: false, ...(stored ?? {}) };
+  const emailStatus = useQuery({
+    queryKey: ["email-delivery"],
+    enabled: Boolean(supabase && isLive),
+    queryFn: async () => {
+      const { data, error } = await supabase!.from("provider_status").select("state, message").eq("id", "resend").maybeSingle();
+      if (error) throw new Error(error.message);
+      return data;
+    },
+  });
+  const emailReady = emailStatus.data?.state === "connected";
   const [saving, setSaving] = useState<keyof NotificationPrefs | null>(null);
 
   const updatePref = async (key: keyof NotificationPrefs, value: boolean) => {
@@ -93,15 +110,29 @@ export default function Settings() {
             description={isLive ? "Enregistrées sur votre compte." : "Disponibles avec un compte : la démo n'enregistre rien."}
           />
           <ul className="divide-y border-t">
-            {(Object.keys(PREF_LABELS) as (keyof NotificationPrefs)[]).map((k) => (
-              <li key={k} className="flex items-center justify-between gap-4 px-5 py-3.5">
-                <div>
-                  <p className="text-sm font-medium">{PREF_LABELS[k].title}</p>
-                  <p className="text-[13px] text-muted-foreground">{PREF_LABELS[k].hint}</p>
-                </div>
-                <Toggle checked={prefs[k]} onChange={(v) => updatePref(k, v)} label={PREF_LABELS[k].title} disabled={!isLive || saving === k} />
-              </li>
-            ))}
+            {PREF_ORDER.map((k) => {
+              const emailBlocked = k === "email" && isLive && !emailReady && !prefs.email;
+              return (
+                <li key={k} className="flex items-center justify-between gap-4 px-5 py-3.5">
+                  <div>
+                    <p className="text-sm font-medium">{PREF_LABELS[k].title}</p>
+                    <p className="text-[13px] text-muted-foreground">
+                      {PREF_LABELS[k].hint}
+                      {k === "email" &&
+                        isLive &&
+                        !emailReady &&
+                        " L'envoi par e-mail n'est pas encore configuré par l'administrateur : vos notifications restent dans l'application."}
+                    </p>
+                  </div>
+                  <Toggle
+                    checked={Boolean(prefs[k])}
+                    onChange={(v) => updatePref(k, v)}
+                    label={PREF_LABELS[k].title}
+                    disabled={!isLive || saving === k || emailBlocked}
+                  />
+                </li>
+              );
+            })}
           </ul>
         </Panel>
 

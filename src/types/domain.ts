@@ -140,6 +140,8 @@ export interface Match {
   away: Team;
   status: MatchStatus;
   dataQuality: DataQuality;
+  /** Match en cours : minute et phase transmises par le fournisseur */
+  live?: { minute: number | null; phase: string | null; updatedAt: string | null } | null;
 }
 
 export type ProviderState = "connected" | "unavailable" | "error" | "missing_config" | "disabled" | "demo";
@@ -222,6 +224,8 @@ export interface AppNotification {
   title: string;
   body: string;
   createdAt: string;
-  kind: "odds" | "analysis" | "system";
+  kind: "odds" | "analysis" | "system" | "match";
   read: boolean;
+  /** Lien interne vers la page concernée */
+  link?: string | null;
 }

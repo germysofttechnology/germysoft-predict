@@ -3,6 +3,8 @@ import type { GenerateOptions, LegSpec, MatchModel, SimulationRequest } from "@c
 import type { ConsensusMethod } from "./consensusView";
 import type { ComboOddsRow, GenerateResponse, SavedCombination, SavedSnapshot, SimulateResponse } from "./combosView";
 import type { AppNotification, DashboardData, MatchInsight, ProviderStatus } from "@/types/domain";
+import type { LiveBoard } from "@/types/live";
+import type { ValueBoard } from "@/types/value";
 
 /**
  * Contrat unique d'accès aux données pour l'interface.
@@ -33,6 +35,10 @@ export interface DataSource {
   getSavedCombinations(): Promise<SavedCombination[]>;
   saveCombination(name: string, legs: LegSpec[], snapshot: SavedSnapshot): Promise<string>;
   deleteSavedCombination(id: string): Promise<void>;
+  /** Value bets actifs des rencontres à venir (offres Premium et plus ; liste vide sinon). */
+  getValueBets(): Promise<ValueBoard | SetupRequired>;
+  /** Rencontres en cours, sur le point de commencer ou tout juste terminées. */
+  getLiveBoard(): Promise<LiveBoard | SetupRequired>;
 }
 
 /** Retourné quand une fonctionnalité dépend d'une configuration absente. */

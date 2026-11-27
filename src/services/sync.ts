@@ -1,6 +1,6 @@
 import { supabase } from "@/services/supabase/client";
 
-export type SyncJob = "health" | "map-competitions" | "fixtures" | "results" | "standings" | "odds" | "history";
+export type SyncJob = "health" | "map-competitions" | "fixtures" | "results" | "standings" | "odds" | "history" | "live";
 
 /** Appelle l'Edge Function sports-sync avec la session de l'administrateur connecté. */
 export async function runSync(job: SyncJob, extra: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
@@ -68,3 +68,22 @@ export const AI_SECRET_NAMES: Record<string, string> = {
   anthropic: "ANTHROPIC_API_KEY",
   deepseek: "DEEPSEEK_API_KEY",
 };
+
+/** Appelle l'Edge Function notify-email (test de connexion Resend, e-mail d'essai, envoi des notifications en attente). */
+export async function runEmailJob(job: "health" | "test" | "dispatch"): Promise<Record<string, unknown>> {
+  if (!supabase) throw new Error("Supabase n'est pas configuré.");
+  const { data, error } = await supabase.functions.invoke("notify-email", { body: { job } });
+  if (error) {
+    let message = error.message;
+    try {
+      const ctx = (error as { context?: Response }).context;
+      const body = ctx ? await ctx.json() : null;
+      if (body?.message) message = body.message;
+      else if (body?.error) message = body.error;
+    } catch {
+      /* corps illisible : message d'origine conservé */
+    }
+    throw new Error(message);
+  }
+  return (data ?? {}) as Record<string, unknown>;
+}

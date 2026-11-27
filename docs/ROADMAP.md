@@ -64,8 +64,16 @@
 - Serveur : Edge Function `combinator` (utilisateur connecté), `combinator_inputs` et `combinator_reserve` (service uniquement, quotas `combinations_per_day` / `simulations_per_day`, tirages plafonnés par l'offre), `saved_combinations` privées liées aux favoris (limite de l'offre, suppression dans les deux sens).
 - Interface : pages Générateur de combinaisons et Simulateur (compositeur manuel avec évaluation exacte gratuite, scénarios, histogramme), combinaisons enregistrées, lien depuis les favoris ; démo calculée dans le navigateur, uniquement avec les cotes 1X2 fictives existantes.
 
-## Phases 8 → 11
-8. Value Bets, Live (si fournisseur compatible), notifications.
+## ✅ Phase 8 — Value Bets, Live et notifications
+- Value bets : `private.value_candidates` (fait foi ; copie TypeScript pour la démo, parité sur `value_vectors.json`) — dernière cote par bookmaker, meilleure cote (égalité départagée par nom), probabilité sans marge moyennée sur les bookmakers complets, espérance = p × cote − 1, sur le 1X2, les plus/moins 0,5 à 4,5 et « les deux équipes marquent ». Recalcul après chaque sortie du moteur et chaque relevé de cotes ; signaux désactivés au coup d'envoi.
+- Avertissements : écart avec le marché au-delà du seuil (« écart inhabituel »), qualité des données sous le seuil, incertitude élevée du moteur ; signaux avertis listés mais jamais notifiés. Première détection (cote, espérance, date) figée par déclencheur, pour la mesure de performance de la phase 9 ; pic d'espérance conservé.
+- Direct : tâche `live` de `sports-sync` (API-Football : `/fixtures?live=all`, puis `/fixtures?ids=` pour les matchs en cours absents du flux ; autres fournisseurs : calendrier du jour), minute et phase enregistrées (`ingest_live_state`, effacées quand le match n'est plus en cours). Tâche planifiée toutes les 5 minutes, appel réel seulement si un match se joue ou commence dans 15 minutes, après l'intervalle et dans le budget du jour (`private.live_sync_due`).
+- Estimation en direct : Poisson sur le temps restant (93 minutes) à partir des buts attendus d'avant-match ; pas d'estimation en prolongation, aux tirs au but ou sans minute transmise ; jamais enregistrée.
+- Notifications : `private.notify` (préférences, déduplication, aucune alerte de cote pendant une auto-exclusion) ; value bets (Premium et plus) et mouvements de cotes du 1X2 sans marge sur les favoris (rencontre, équipe ; compétition pour les value bets), coup d'envoi et score final des rencontres et équipes suivies, buts des rencontres suivies, analyse IA terminée pour son demandeur ; liens vers la page concernée ; Supabase Realtime.
+- E-mails : Edge Function `notify-email` (Resend) toutes les 10 minutes s'il y a des envois en attente, réservation par lots, report en cas de quota ou d'indisponibilité, abandon après 24 h ; statut « Connecté » seulement après un test réel avec un domaine d'expéditeur vérifié.
+- Interface : pages Value Bets (filtres, tri, avertissements, mouvement depuis la détection, méthode), Matchs en direct (en cours, trois prochaines heures, terminés récemment), Notifications (filtres, lecture, suppression), boutons Suivre (fiche du match, direct), préférences dans Paramètres, onglet Administration › Alertes et direct (vue d'ensemble mesurée, seuils, cadence et budget du direct, e-mails). Démo : value bets calculés sur les seules cotes 1X2 fictives, déroulé en direct fictif et déterministe.
+
+## Phases 9 → 11
 9. Historique immuable, Prediction Autopsy, Performance Lab (Brier, log loss, calibration, ROI, CLV, IC).
 10. Administration, monétisation, jeu responsable (limites, auto-exclusion), mentions légales.
 11. Tests fonctionnels, sécurité, optimisation.

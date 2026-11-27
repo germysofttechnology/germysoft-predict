@@ -378,6 +378,43 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["favorites"]["Insert"]>;
         Relationships: [];
       };
+      value_signals: {
+        Row: {
+          active: boolean;
+          bookmaker: string;
+          data_quality: number | null;
+          engine_output_id: string;
+          expected_value: number;
+          first_bookmaker: string;
+          first_detected_at: string;
+          first_expected_value: number;
+          first_market_probability: number | null;
+          first_odds: number;
+          flags: string[];
+          id: number;
+          label: string;
+          last_seen_at: string;
+          market: string;
+          market_probability: number | null;
+          match_id: string;
+          model_probability: number;
+          odds: number;
+          peak_expected_value: number;
+          selection: string;
+          uncertainty_level: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "value_signals_match_id_fkey";
+            columns: ["match_id"];
+            isOneToOne: false;
+            referencedRelation: "matches";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       saved_combinations: {
         Row: {
           created_at: string;
@@ -466,6 +503,9 @@ export type Database = {
           id: string;
           kickoff_at: string;
           last_synced_at: string | null;
+          live_minute: number | null;
+          live_phase: string | null;
+          live_updated_at: string | null;
           provider_refs: Json;
           round: string | null;
           season: string | null;
@@ -601,6 +641,10 @@ export type Database = {
           read_at: string | null;
           title: string;
           user_id: string;
+          dedup_key: string | null;
+          email_status: string | null;
+          emailed_at: string | null;
+          email_error: string | null;
         };
         Insert: {
           body?: string;
@@ -1023,10 +1067,15 @@ export type Database = {
       };
       get_my_account: { Args: never; Returns: Json };
       save_combination: { Args: { _name: string; _legs: Json; _snapshot?: Json }; Returns: string };
+      admin_set_alert_settings: { Args: { _settings: Json }; Returns: Json };
+      admin_set_live_settings: { Args: { _settings: Json }; Returns: Json };
+      admin_set_email_settings: { Args: { _settings: Json }; Returns: Json };
+      admin_recompute_value_bets: { Args: Record<string, never>; Returns: Json };
+      admin_alerts_overview: { Args: Record<string, never>; Returns: Json };
     };
     Enums: {
       match_status: "scheduled" | "live" | "finished" | "postponed" | "cancelled" | "abandoned";
-      notification_kind: "odds" | "analysis" | "system" | "account";
+      notification_kind: "odds" | "analysis" | "system" | "account" | "match";
       plan_tier: "free" | "starter" | "premium" | "expert";
       prediction_status: "pending" | "won" | "lost" | "void" | "unsettled";
       provider_state: "connected" | "unavailable" | "error" | "missing_config" | "disabled";
