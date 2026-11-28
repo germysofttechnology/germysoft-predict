@@ -1,4 +1,4 @@
-import { HeartHandshake, LoaderCircle, Save, ShieldAlert } from "lucide-react";
+import { Download, HeartHandshake, LoaderCircle, Save, ShieldAlert, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -10,7 +10,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input, Select } from "@/components/ui/input";
 import { useAuth } from "@/providers/AuthProvider";
 import { supabase } from "@/services/supabase/client";
-import { capitalize, formatDateLong } from "@/lib/format";
+import { capitalize, formatDateLong, formatDateShort, formatDateTime } from "@/lib/format";
+import { usePublicSettings } from "@/hooks/useAccountQueries";
 
 const COUNTRIES: [string, string][] = [
   ["CI", "Côte d'Ivoire"],
@@ -44,6 +45,7 @@ const TIMEZONES = [
   "UTC",
 ];
 
+const PAUSE_DAYS = [1, 3];
 const EXCLUSION_DAYS = [7, 30, 90, 180, 365];
 
 export default function Profile() {
@@ -80,9 +82,12 @@ export default function Profile() {
             <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 border-t px-5 py-4 text-sm">
               <dt className="text-muted-foreground">Offre</dt>
               <dd>
-                {account.plan.name}{" "}
+                {account.plan.name}
+                {account.subscription?.current_period_end && account.plan.id !== "free" && (
+                  <span className="text-muted-foreground"> · jusqu'au {formatDateShort(account.subscription.current_period_end)}</span>
+                )}{" "}
                 <Link to="/abonnements" className="ml-1 text-primary underline-offset-4 hover:underline">
-                  Voir les offres
+                  Gérer
                 </Link>
               </dd>
               <dt className="text-muted-foreground">Rôle</dt>
@@ -93,10 +98,19 @@ export default function Profile() {
               <dd>{account.profile.age_confirmed_at ? "Oui" : "Non"}</dd>
             </dl>
             <p className="border-t px-5 py-3 text-[13px] text-muted-foreground">
-              Votre historique personnel d'analyses apparaîtra ici avec le module Historique (phase 9).
+              Les prédictions passées et leur règlement se consultent dans l'
+              <Link to="/historique" className="text-primary underline-offset-4 hover:underline">
+                Historique
+              </Link>
+              ; vos paiements et reçus dans{" "}
+              <Link to="/abonnements" className="text-primary underline-offset-4 hover:underline">
+                Abonnements
+              </Link>
+              .
             </p>
           </Panel>
           <ResponsibleGaming onChanged={refreshAccount} />
+          <DataRights />
         </div>
       </div>
     </div>
@@ -183,8 +197,13 @@ function ProfileForm() {
   );
 }
 
+const durationLabel = (d: number) => (d === 365 ? "1 an" : d === 1 ? "1 jour" : `${d} jours`);
+const minutesLabel = (m: number) => (m >= 60 ? `${m / 60} h` : `${m} min`);
+
 function ResponsibleGaming({ onChanged }: { onChanged: () => Promise<void> }) {
   const { session, account } = useAuth();
+  const settings = usePublicSettings();
+  const cooling = settings.data?.responsibleGaming.coolingOffHours ?? 24;
   const rg = account?.responsible_gaming;
   const [reality, setReality] = useState(String(rg?.reality_check_minutes ?? ""));
   const [limit, setLimit] = useState(String(rg?.daily_session_limit_minutes ?? ""));
@@ -192,27 +211,59 @@ function ResponsibleGaming({ onChanged }: { onChanged: () => Promise<void> }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const save = async (patch: {
-    reality_check_minutes?: number | null;
-    daily_session_limit_minutes?: number | null;
-    self_excluded_until?: string;
-  }) => {
-    if (!supabase || !session) return false;
+  useEffect(() => {
+    setReality(String(rg?.reality_check_minutes ?? ""));
+    setLimit(String(rg?.daily_session_limit_minutes ?? ""));
+  }, [rg?.reality_check_minutes, rg?.daily_session_limit_minutes]);
+
+  const current = rg?.daily_session_limit_minutes ?? null;
+  const next = limit ? Number(limit) : null;
+  const loosening = current !== null && (next === null || next > current);
+
+  const saveLimits = async () => {
+    if (!supabase) return;
     setBusy(true);
-    const { error } = await supabase.from("responsible_gaming").update(patch).eq("user_id", session.user.id);
+    const { data, error } = await supabase.rpc("rg_set_limits", { _reality: reality ? Number(reality) : null, _daily: next });
     setBusy(false);
-    if (error) {
-      toast.error("Enregistrement impossible", { description: error.message });
-      return false;
-    }
+    if (error) return void toast.error("Enregistrement impossible", { description: error.message });
+    const r = data as { pending_effective_at?: string | null } | null;
     await onChanged();
-    return true;
+    if (r?.pending_effective_at)
+      toast.info("Assouplissement programmé", { description: `Il prendra effet le ${formatDateTime(r.pending_effective_at)}.` });
+    else toast.success("Limites enregistrées");
+  };
+
+  const cancelPending = async () => {
+    if (!supabase) return;
+    const { error } = await supabase.rpc("rg_cancel_pending");
+    if (error) return void toast.error("Annulation impossible", { description: error.message });
+    await onChanged();
+    toast.success("Assouplissement annulé : votre limite actuelle est conservée");
+  };
+
+  const exclude = async () => {
+    if (!supabase || !session) return;
+    setBusy(true);
+    const until = new Date(Date.now() + Number(days) * 86_400_000).toISOString();
+    const { error } = await supabase.from("responsible_gaming").update({ self_excluded_until: until }).eq("user_id", session.user.id);
+    setBusy(false);
+    setConfirmOpen(false);
+    if (error) return void toast.error("Enregistrement impossible", { description: error.message });
+    await onChanged();
+    toast.success(Number(days) <= 3 ? "Pause activée" : "Auto-exclusion activée");
   };
 
   return (
     <Panel>
-      <PanelHeader title="Jeu responsable" description="Fixez vos limites. Elles s'appliquent sur tous vos appareils." />
+      <PanelHeader
+        title="Jeu responsable"
+        description="Le temps est compté par le serveur, sur tous vos appareils. Les compteurs repartent à zéro à minuit (UTC)."
+      />
       <div className="space-y-5 border-t px-5 py-5">
+        <p className="text-sm">
+          Aujourd'hui : <strong className="tabular">{account?.minutes_today ?? 0} min</strong>
+          {current !== null && <span className="text-muted-foreground"> sur une limite de {minutesLabel(current)}</span>}
+        </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label htmlFor="rg-reality" className="text-sm font-medium">
@@ -235,44 +286,61 @@ function ResponsibleGaming({ onChanged }: { onChanged: () => Promise<void> }) {
               <option value="">Aucune</option>
               {[30, 60, 120, 240].map((m) => (
                 <option key={m} value={m}>
-                  {m >= 60 ? `${m / 60} h` : `${m} min`}
+                  {minutesLabel(m)}
                 </option>
               ))}
             </Select>
           </div>
         </div>
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={async () => {
-            const ok = await save({
-              reality_check_minutes: reality ? Number(reality) : null,
-              daily_session_limit_minutes: limit ? Number(limit) : null,
-            });
-            if (ok) toast.success("Limites enregistrées");
-          }}
-        >
+        {loosening && (
+          <p className="text-[13px] text-muted-foreground">
+            Relever ou retirer une limite ne prend effet qu'après un délai de réflexion de {cooling} heures. La resserrer est immédiat.
+          </p>
+        )}
+        <Button variant="secondary" disabled={busy} onClick={saveLimits}>
           Enregistrer mes limites
         </Button>
+
+        {rg?.pending_effective_at && (
+          <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted/30 px-4 py-3 text-[13px]">
+            <p className="min-w-0 flex-1">
+              Changement programmé : limite {rg.pending_daily_limit_minutes ? `portée à ${minutesLabel(rg.pending_daily_limit_minutes)}` : "retirée"}{" "}
+              le {formatDateTime(rg.pending_effective_at)}.
+            </p>
+            <Button variant="ghost" size="sm" onClick={cancelPending}>
+              Annuler ce changement
+            </Button>
+          </div>
+        )}
 
         <div className="rounded-lg border border-warning/30 bg-warning/[0.05] p-4">
           <div className="flex items-start gap-3">
             <ShieldAlert className="mt-0.5 size-5 shrink-0 text-warning" />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">Auto-exclusion</p>
+              <p className="text-sm font-medium">Pause et auto-exclusion</p>
               <p className="mt-1 text-[13px] text-muted-foreground">
-                Bloque l'accès à votre compte pendant la durée choisie. Une fois activée, elle ne peut être ni levée ni raccourcie avant son terme.
+                Bloquent l'accès à votre compte et tout achat pendant la durée choisie. Une fois activées, elles ne peuvent être ni levées ni
+                raccourcies avant leur terme.
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <Select value={days} onChange={(e) => setDays(e.target.value)} aria-label="Durée de l'auto-exclusion">
-                  {EXCLUSION_DAYS.map((d) => (
-                    <option key={d} value={d}>
-                      {d === 365 ? "1 an" : `${d} jours`}
-                    </option>
-                  ))}
+                <Select value={days} onChange={(e) => setDays(e.target.value)} aria-label="Durée de la pause ou de l'auto-exclusion">
+                  <optgroup label="Pause">
+                    {PAUSE_DAYS.map((d) => (
+                      <option key={d} value={d}>
+                        {durationLabel(d)}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Auto-exclusion">
+                    {EXCLUSION_DAYS.map((d) => (
+                      <option key={d} value={d}>
+                        {durationLabel(d)}
+                      </option>
+                    ))}
+                  </optgroup>
                 </Select>
                 <Button variant="outline" className="border-warning/50 text-warning hover:bg-warning/10" onClick={() => setConfirmOpen(true)}>
-                  M'auto-exclure
+                  {Number(days) <= 3 ? "Faire une pause" : "M'auto-exclure"}
                 </Button>
               </div>
             </div>
@@ -281,32 +349,163 @@ function ResponsibleGaming({ onChanged }: { onChanged: () => Promise<void> }) {
 
         <p className="flex items-start gap-2 text-[13px] text-muted-foreground">
           <HeartHandshake className="mt-0.5 size-4 shrink-0" />
-          Si le jeu prend trop de place dans votre vie, parlez-en à un proche, à un médecin ou à une association d'aide aux joueurs.
+          <span>
+            Si le jeu prend trop de place dans votre vie, parlez-en à un proche ou à un professionnel.{" "}
+            <Link to="/jeu-responsable" className="text-primary underline-offset-4 hover:underline">
+              Ressources et conseils
+            </Link>
+          </span>
         </p>
       </div>
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="max-w-md p-6">
-          <DialogTitle className="text-lg font-semibold">Confirmer l'auto-exclusion</DialogTitle>
+          <DialogTitle className="text-lg font-semibold">{Number(days) <= 3 ? "Confirmer la pause" : "Confirmer l'auto-exclusion"}</DialogTitle>
           <DialogDescription className="mt-2 text-sm text-muted-foreground">
-            Votre compte sera inaccessible pendant {Number(days) === 365 ? "1 an" : `${days} jours`}. Vous ne pourrez pas revenir sur cette décision
-            avant la date de fin.
+            Votre compte sera inaccessible pendant {durationLabel(Number(days))}. Vous ne pourrez pas revenir sur cette décision avant la date de fin,
+            et aucun achat ne sera possible.
           </DialogDescription>
           <div className="mt-6 flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setConfirmOpen(false)}>
               Annuler
             </Button>
-            <Button
-              variant="destructive"
-              disabled={busy}
-              onClick={async () => {
-                const until = new Date(Date.now() + Number(days) * 86_400_000).toISOString();
-                const ok = await save({ self_excluded_until: until });
-                setConfirmOpen(false);
-                if (ok) toast.success("Auto-exclusion activée");
-              }}
-            >
-              Confirmer l'auto-exclusion
+            <Button variant="destructive" disabled={busy} onClick={exclude}>
+              Confirmer
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </Panel>
+  );
+}
+
+/** Export (droit d'accès) et suppression du compte. */
+function DataRights() {
+  const { session, account, signOut } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const exportData = async () => {
+    if (!supabase || session?.mode !== "live") return;
+    setExporting(true);
+    try {
+      const [fav, combos, orders, receipts, notifs] = await Promise.all([
+        supabase.from("favorites").select("*"),
+        supabase.from("saved_combinations").select("*"),
+        supabase
+          .from("payment_orders")
+          .select(
+            "reference, plan_id, months, amount_xof, currency, provider, status, payment_method, created_at, paid_at, period_start, period_end",
+          ),
+        supabase.from("receipts").select("number, issued_at, total_xof, currency, provider, lines"),
+        supabase.from("notifications").select("kind, title, body, created_at, read_at").limit(500),
+      ]);
+      const payload = {
+        exported_at: new Date().toISOString(),
+        account: { email: session.user.email, profile: account?.profile, plan: account?.plan?.id, subscription: account?.subscription ?? null },
+        responsible_gaming: account?.responsible_gaming ?? null,
+        favorites: fav.data ?? [],
+        saved_combinations: combos.data ?? [],
+        payment_orders: orders.data ?? [],
+        receipts: receipts.data ?? [],
+        notifications: notifs.data ?? [],
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `germysoft-predict-mes-donnees-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (e) {
+      toast.error("Export impossible", { description: (e as Error).message });
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const deleteAccount = async () => {
+    if (!supabase || session?.mode !== "live") return;
+    setBusy(true);
+    // Nouvelle saisie du mot de passe : protège contre une session laissée ouverte
+    const { error: authError } = await supabase.auth.signInWithPassword({ email: session.user.email, password });
+    if (authError) {
+      setBusy(false);
+      return void toast.error("Mot de passe incorrect");
+    }
+    const { data, error } = await supabase.functions.invoke("account", { body: { action: "delete", confirm } });
+    if (error) {
+      let message = error.message;
+      try {
+        const ctx = (error as { context?: Response }).context;
+        const b = ctx ? await ctx.json() : null;
+        if (b?.error) message = b.error;
+      } catch {
+        /* message d'origine */
+      }
+      setBusy(false);
+      return void toast.error("Suppression impossible", { description: message });
+    }
+    if ((data as { ok?: boolean })?.ok) {
+      toast.success("Votre compte a été supprimé.");
+      await signOut();
+    }
+    setBusy(false);
+  };
+
+  return (
+    <Panel>
+      <PanelHeader title="Mes données" description="Exportez vos données ou supprimez définitivement votre compte." />
+      <div className="flex flex-wrap gap-2 border-t px-5 py-4">
+        <Button variant="secondary" onClick={exportData} disabled={exporting}>
+          {exporting ? <LoaderCircle className="animate-spin" /> : <Download />} Exporter mes données
+        </Button>
+        <Button variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setOpen(true)}>
+          <Trash2 /> Supprimer mon compte
+        </Button>
+      </div>
+      <p className="border-t px-5 py-3 text-[12px] text-muted-foreground">
+        Les commandes payées et les reçus sont conservés pour les obligations comptables, détachés de votre compte.{" "}
+        <Link to="/confidentialite" className="underline-offset-4 hover:underline">
+          Politique de confidentialité
+        </Link>
+      </p>
+
+      <Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)}>
+        <DialogContent className="max-w-md p-6">
+          <DialogTitle className="text-lg font-semibold">Supprimer mon compte</DialogTitle>
+          <DialogDescription className="mt-2 text-sm text-muted-foreground">
+            Votre profil, vos favoris, vos combinaisons, vos notifications et vos réglages seront supprimés définitivement. Un abonnement en cours est
+            perdu, sans remboursement automatique. Impossible pendant une pause ou une auto-exclusion.
+          </DialogDescription>
+          <div className="mt-5 space-y-3">
+            <div className="space-y-1.5">
+              <label htmlFor="del-password" className="text-sm font-medium">
+                Mot de passe
+              </label>
+              <Input
+                id="del-password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="del-confirm" className="text-sm font-medium">
+                Saisissez SUPPRIMER pour confirmer
+              </label>
+              <Input id="del-confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
+            </div>
+          </div>
+          <div className="mt-6 flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
+              Annuler
+            </Button>
+            <Button variant="destructive" disabled={busy || confirm !== "SUPPRIMER" || password.length < 6} onClick={deleteAccount}>
+              {busy ? <LoaderCircle className="animate-spin" /> : <Trash2 />} Supprimer définitivement
             </Button>
           </div>
         </DialogContent>

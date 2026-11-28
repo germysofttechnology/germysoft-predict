@@ -153,6 +153,10 @@ function refusal(reason: string, quota: Record<string, unknown> | null) {
       return json({ error: "Rencontre introuvable.", reason }, 404);
     case "self_excluded":
       return json({ error: "Auto-exclusion active : les analyses sont suspendues.", reason }, 403);
+    case "daily_limit":
+      return json({ error: "Limite d'utilisation quotidienne atteinte : les analyses reprendront demain (minuit UTC).", reason }, 403);
+    case "suspended":
+      return json({ error: "Compte suspendu : les analyses sont indisponibles.", reason }, 403);
     case "quota_exceeded":
       return Number(quota?.limit ?? 0) === 0
         ? json({ error: "Les analyses IA sont disponibles à partir de l'offre Starter.", reason: "plan_required" }, 403)

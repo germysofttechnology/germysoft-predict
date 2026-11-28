@@ -55,6 +55,7 @@ export function translateAuthError(message: string): string {
   if (/email address .* not authorized|error sending/i.test(message))
     return "L'e-mail de confirmation n'a pas pu être envoyé. Le service d'envoi d'e-mails du projet doit être configuré (SMTP).";
   if (/same password|different from the old/i.test(message)) return "Le nouveau mot de passe doit être différent de l'ancien.";
+  if (/user is banned|banned/i.test(message)) return "Ce compte est suspendu. Contactez le support à l'adresse indiquée dans les mentions légales.";
   if (/network|fetch/i.test(message)) return "Impossible de joindre le serveur. Vérifiez votre connexion.";
   return message;
 }

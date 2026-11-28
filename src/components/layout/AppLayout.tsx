@@ -10,6 +10,7 @@ import { Sidebar } from "./Sidebar";
 import { SidebarNav } from "./SidebarNav";
 import { Topbar } from "./Topbar";
 import { UsageReminder } from "./ResponsibleGate";
+import { LEGAL_LINKS } from "@/pages/Legal";
 
 function DemoBanner() {
   const { session, signOut } = useAuth();
@@ -48,7 +49,16 @@ function ResponsibleFooter() {
           garanti. GermySoft-Predict ne place aucun pari à votre place. Si le jeu devient un problème, demandez de l'aide auprès d'un service
           spécialisé.
         </p>
-        <p className="shrink-0">GermySoft-Predict v{env.appVersion}, édité par GermySoft-Technology</p>
+        <div className="shrink-0 space-y-1.5 md:text-right">
+          <p>GermySoft-Predict v{env.appVersion}, édité par GermySoft-Technology</p>
+          <nav aria-label="Informations légales" className="flex flex-wrap gap-x-3 gap-y-1 md:justify-end">
+            {LEGAL_LINKS.map((l) => (
+              <Link key={l.to} to={l.to} className="underline-offset-4 hover:text-foreground hover:underline">
+                {l.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
       </div>
     </footer>
   );

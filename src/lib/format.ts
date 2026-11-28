@@ -32,3 +32,5 @@ export function formatRelative(iso: string, now: Date = new Date()): string {
 }
 
 export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export const formatDateShort = (iso: string) => new Date(iso).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" });

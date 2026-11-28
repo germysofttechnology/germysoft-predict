@@ -37,6 +37,16 @@ export interface Account {
   staff_roles: Database["public"]["Enums"]["staff_role"][];
   usage_today: Partial<Record<keyof PlanQuotas, number>>;
   responsible_gaming: Row<"responsible_gaming"> | null;
+  /** Abonnement en cours (Phase 10) : échéance et origine (paiement, administrateur) */
+  subscription?: {
+    plan_id: PlanTier;
+    status: string;
+    current_period_start: string | null;
+    current_period_end: string | null;
+    provider: string | null;
+  } | null;
+  /** Minutes d'utilisation comptées par le serveur aujourd'hui (UTC), tous appareils confondus */
+  minutes_today?: number;
 }
 
 export const QUOTA_LABELS: Record<keyof PlanQuotas, string> = {
@@ -62,4 +72,15 @@ export function parseAccount(raw: Json | null): Account | null {
 export function isSelfExcluded(account: Account | null, now = new Date()): string | null {
   const until = account?.responsible_gaming?.self_excluded_until;
   return until && new Date(until) > now ? until : null;
+}
+
+export function isSuspended(account: Account | null): { at: string; reason: string | null } | null {
+  const at = account?.profile?.suspended_at;
+  return at ? { at, reason: account?.profile?.suspended_reason ?? null } : null;
+}
+
+/** Limite quotidienne atteinte d'après le temps compté par le serveur. */
+export function dailyLimitReached(account: Account | null): number | null {
+  const limit = account?.responsible_gaming?.daily_session_limit_minutes ?? null;
+  return limit != null && (account?.minutes_today ?? 0) >= limit ? limit : null;
 }

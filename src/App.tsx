@@ -32,6 +32,8 @@ import History from "@/pages/History";
 import Performance from "@/pages/Performance";
 import Live from "@/pages/Live";
 import NotFound from "@/pages/NotFound";
+import Receipt from "@/pages/Receipt";
+import { LegalNotice, Privacy, ResponsibleGaming, Terms } from "@/pages/Legal";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -79,6 +81,18 @@ export default function App() {
                   <Route path="/connexion" element={<Login />} />
                   <Route path="/inscription" element={<Signup />} />
                   <Route path="/reinitialisation" element={<ResetPassword />} />
+                  <Route path="/mentions-legales" element={<LegalNotice />} />
+                  <Route path="/conditions" element={<Terms />} />
+                  <Route path="/confidentialite" element={<Privacy />} />
+                  <Route path="/jeu-responsable" element={<ResponsibleGaming />} />
+                  <Route
+                    path="/recu/:id"
+                    element={
+                      <RequireAuth>
+                        <Receipt />
+                      </RequireAuth>
+                    }
+                  />
                   <Route
                     element={
                       <RequireAuth>

@@ -118,8 +118,15 @@ export default function Signup() {
           <label className="flex cursor-pointer items-start gap-2.5 text-sm">
             <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} className="mt-0.5 size-4 accent-[#2563EB]" />
             <span>
-              J'accepte les conditions d'utilisation et la politique de confidentialité, et je comprends que les probabilités affichées ne
-              garantissent aucun gain.
+              J'accepte les{" "}
+              <Link to="/conditions" target="_blank" className="underline underline-offset-2">
+                conditions générales
+              </Link>{" "}
+              et la{" "}
+              <Link to="/confidentialite" target="_blank" className="underline underline-offset-2">
+                politique de confidentialité
+              </Link>
+              , et je comprends que les probabilités affichées ne garantissent aucun gain.
             </span>
           </label>
         </fieldset>

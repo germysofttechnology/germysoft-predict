@@ -82,6 +82,15 @@
 - Autopsie : score le plus probable, rang et probabilité du score réel, niveau de surprise (attendue ≥ 50 %, plausible ≥ 25 %, surprise ≥ 12 %, grosse surprise en dessous), mouvement des cotes (ouverture → clôture), qualité des données, écart de xG si fourni, prolongation ; uniquement des faits mesurés.
 - Interface : pages Historique (filtres état, période, compétition, source ; tableau et cartes mobiles ; pagination ; autopsie) et Performance Lab (synthèse, calibration, évolution hebdomadaire, répartitions, value bets réservés Premium et Expert, backtests, IA, méthode), courbe du tableau de bord alimentée par les vraies prédictions réglées, onglet Administration › Règlement. Démo : six semaines de rencontres fictives prédites par le vrai moteur (Web Worker), moteur seul.
 
-## Phases 10 → 11
-10. Administration, monétisation, jeu responsable (limites, auto-exclusion), mentions légales.
-11. Tests fonctionnels, sécurité, optimisation.
+## ✅ Phase 10 — Administration, monétisation et sécurité
+- Paiement : couche indépendante du prestataire (Edge Function `payments`), adaptateurs CinetPay (Wave, Orange Money, MTN MoMo, Moov Money ; la carte exige une adresse postale non collectée) et Paystack (Wave, Orange Money, MTN MoMo, carte). Création de la page de paiement côté serveur, notifications signées (HMAC-SHA256 `x-token` pour CinetPay, HMAC-SHA512 pour Paystack), statut toujours relu par l'API du prestataire, vérification planifiée des commandes en attente (10 minutes), expiration après 24 h. Un code inconnu laisse la commande en attente ; un code d'identifiants refusés est une erreur de configuration, jamais un échec de paiement.
+- Commandes et reçus : `payment_orders`, `payment_events`, `receipts` (numérotation annuelle, immuables, conservés après suppression du compte). `payment_apply` idempotent : montant et devise contrôlés, période accordée une seule fois, notification « Paiement reçu », journal d'audit. Remboursement enregistré par un administrateur (période retirée si elle est en cours).
+- Règles d'abonnement : prépayé, 30 jours par mois, durées réglables (1, 3, 12 mois par défaut) ; prolongation sur l'échéance, montée d'offre immédiate avec conversion des jours restants au prorata, offre inférieure refusée avant l'échéance ; devis serveur identique à l'attribution. Rappel avant échéance (jamais pendant une auto-exclusion), retour à Free à l'échéance (maintenance quotidienne 04:20 UTC).
+- Offres : prix (au moins 100 FCFA, multiple de 5), disponibilité, description, fonctionnalités et quotas modifiables uniquement par `admin_update_plan` (validé, journalisé).
+- Administration : onglets Offres et paiements, Paramètres ; Utilisateurs avec filtres, pagination, fiche (commandes, abonnements, temps du jour, attribution à durée limitée), suspension motivée (bloque aussi Supabase Auth et les quotas) ; journal d'audit paginé et filtrable.
+- Jeu responsable : temps d'utilisation compté par le serveur (`rg_heartbeat`, tous appareils) ; limite quotidienne ferme côté interface et côté serveur (quotas refusés) ; délai de réflexion pour relever ou retirer une limite (`rg_set_limits`, 24 h par défaut, déclencheur de garde) ; pause de 1 ou 3 jours ; aucun achat pendant une pause ou une auto-exclusion.
+- Pages légales publiques (mentions, conditions, confidentialité, jeu responsable) alimentées par l'identité saisie dans l'administration ; export JSON des données et suppression du compte (Edge Function `account`).
+- Tests : 104 nouveaux tests de base de données (489), 18 nouveaux tests Vitest (228), 59 vérifications navigateur.
+
+## Phase 11
+Tests fonctionnels de bout en bout avec de vraies clés, audit de sécurité, performances (découpage du code, requêtes), accessibilité.

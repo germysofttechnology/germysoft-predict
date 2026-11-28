@@ -176,7 +176,7 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Abonnements",
         icon: CreditCard,
         phase: 2,
-        description: "Formules Free, Starter, Premium et Expert, avec quotas appliqués côté serveur.",
+        description: "Formules Free, Starter, Premium et Expert : paiement Mobile Money prépayé, reçus et quotas appliqués côté serveur.",
         requires: ["Rôles et quotas (Phase 2)", "Prestataire de paiement (Phase 10)"],
       },
       {
@@ -205,7 +205,8 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Administration",
         icon: ShieldCheck,
         phase: 2,
-        description: "Utilisateurs, abonnements, fournisseurs IA et sportifs, quotas, marchés, championnats, journaux d'audit et santé des services.",
+        description:
+          "Utilisateurs et suspensions, offres, prix et paiements, fournisseurs IA et sportifs, paramètres légaux, journal d'audit et santé des services.",
         requires: ["Compte disposant du rôle administrateur (vérifié côté serveur)"],
         roles: ["admin"],
       },

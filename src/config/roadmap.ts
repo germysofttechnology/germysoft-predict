@@ -1,5 +1,5 @@
 /** Dernière phase livrée */
-export const CURRENT_PHASE = 9;
+export const CURRENT_PHASE = 10;
 
 export const ROADMAP = [
   { phase: 1, title: "Identité, navigation et Dashboard", status: "done" },
@@ -11,6 +11,6 @@ export const ROADMAP = [
   { phase: 7, title: "Générateur de combinaisons et simulateur", status: "done" },
   { phase: 8, title: "Value Bets, Live et notifications", status: "done" },
   { phase: 9, title: "Historique, backtests et performances", status: "done" },
-  { phase: 10, title: "Administration, monétisation et sécurité", status: "next" },
-  { phase: 11, title: "Tests fonctionnels, sécurité et optimisation", status: "planned" },
+  { phase: 10, title: "Administration, monétisation et sécurité", status: "done" },
+  { phase: 11, title: "Tests fonctionnels, sécurité et optimisation", status: "next" },
 ] as const;

@@ -45,3 +45,28 @@ export function useFavorites(userId: string | undefined) {
     },
   });
 }
+
+// ─── Phase 10 : informations publiques, commandes et reçus ─────────────
+export function usePublicSettings() {
+  return useQuery({
+    queryKey: ["public-settings"],
+    staleTime: 5 * 60_000,
+    queryFn: () => import("@/services/billing").then((m) => m.fetchPublicSettings()),
+  });
+}
+
+export function useMyOrders(userId: string | undefined) {
+  return useQuery({
+    queryKey: ["payment-orders", userId],
+    enabled: Boolean(supabase && userId),
+    queryFn: () => import("@/services/billing").then((m) => m.fetchMyOrders()),
+  });
+}
+
+export function useMyReceipts(userId: string | undefined) {
+  return useQuery({
+    queryKey: ["receipts", userId],
+    enabled: Boolean(supabase && userId),
+    queryFn: () => import("@/services/billing").then((m) => m.fetchMyReceipts()),
+  });
+}

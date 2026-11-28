@@ -20,7 +20,7 @@ async function as(uid, fn) {
 await db.exec(`
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
   create schema auth;
-  create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb default '{}', created_at timestamptz default now());
+  create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb default '{}', created_at timestamptz default now(), last_sign_in_at timestamptz, banned_until timestamptz);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated, service_role;
   grant execute on function auth.uid() to anon, authenticated, service_role;
@@ -62,7 +62,7 @@ await as(A, async () => {
   const acc = (await q("select public.get_my_account() as a")).rows[0].a;
   ok("get_my_account : offre Free", acc.plan.id === "free" && acc.staff_roles.length === 0);
   ok("A ne lit pas le journal d'audit", (await q("select * from public.audit_logs")).rows.length === 0);
-  ok("A ne peut pas modifier les offres", (await q("update public.plans set name='x' where id='free' returning id")).rows.length === 0);
+  await expectError("A ne peut pas modifier les offres", () => q("update public.plans set name='x' where id='free' returning id"), "permission denied");
 });
 
 console.log("\nQuotas");
@@ -152,7 +152,7 @@ await expectError("« connecté » sans test horodaté refusé", () => q("update
 await expectError("clé secrète dans settings refusée", () => q(`update public.provider_status set settings='{"api_key":"sk-xxx"}' where id='openai'`), "provider_no_secret_in_settings");
 ok("« connecté » avec test horodaté accepté", (await q("update public.provider_status set state='connected', last_checked_at=now() where id='openai' returning id")).rows.length === 1);
 await as(A, async () => {
-  ok("utilisateur lit les statuts (dont l'envoi d'e-mails)", (await q("select id from public.provider_status")).rows.length === 9);
+  ok("utilisateur lit les statuts (dont l'envoi d'e-mails et le paiement)", (await q("select id from public.provider_status")).rows.length === 11);
   ok("utilisateur ne modifie pas les statuts", (await q("update public.provider_status set enabled=true where id='openai' returning id")).rows.length === 0);
   await expectError("utilisateur ne peut pas forcer l'état", () => q("update public.provider_status set state='connected' where id='openai'"), "permission denied");
 });
@@ -960,6 +960,244 @@ await as(F, async () => {
     && (await q("select count(*)::int n from public.audit_logs where action='settlement.sweep'")).rows[0].n === 1);
 });
 await q("delete from public.user_roles where user_id=$1", [F]);
+
+{
+console.log("\nPhase 10 : offres, paiements, reçus, suspension et jeu responsable");
+const mkUser = async (email, name) =>
+  (await q(`insert into auth.users (email, raw_user_meta_data) values ($1, $2) returning id`, [email, JSON.stringify({ full_name: name, age_confirmed: "true", terms_accepted: "true" })])).rows[0].id;
+const U1 = await mkUser("u1@pay.ci", "Koffi");
+const U2 = await mkUser("u2@pay.ci", "Aya");
+const U3 = await mkUser("u3@pay.ci", "Yao");
+const U4 = await mkUser("u4@pay.ci", "Adjoua");
+const U5 = await mkUser("u5@pay.ci", "Kouamé");
+const ADM = await mkUser("admin@pay.ci", "Admin");
+await q("insert into public.user_roles (user_id, role) values ($1, 'admin')", [ADM]);
+const quote = (uid, plan, months) => as(uid, async () => (await q("select public.payment_quote($1, $2) r", [plan, months])).rows[0].r);
+const begin = async (uid, plan, months) => (await q("select public.payment_begin($1, $2, $3) r", [uid, plan, months])).rows[0].r;
+const apply = async (order, outcome, amount, currency = "XOF", source = "webhook") =>
+  (await q("select public.payment_apply($1, $2, $3, $4, 'TX-1', 'OM', $5, '{}'::jsonb) r", [order, outcome, amount, currency, source])).rows[0].r;
+const days = (a, b) => (new Date(a) - new Date(b)) / 86400000;
+
+// Offres et prix (administration)
+await as(U1, async () => await expectError("non-administrateur : prix refusé", () => q(`select public.admin_update_plan('starter', '{"monthly_price_xof": 2000}')`), "administrateurs"));
+await as(ADM, async () => {
+  await expectError("prix non multiple de 5 refusé", () => q(`select public.admin_update_plan('starter', '{"monthly_price_xof": 1999}')`), "multiple de 5");
+  await expectError("prix inférieur à 100 FCFA refusé", () => q(`select public.admin_update_plan('starter', '{"monthly_price_xof": 50}')`), "au moins 100");
+  await expectError("offre Free payante refusée", () => q(`select public.admin_update_plan('free', '{"monthly_price_xof": 100}')`), "reste gratuite");
+  await expectError("offre Free non retirable", () => q(`select public.admin_update_plan('free', '{"active": false}')`), "ne peut pas être retirée");
+  await expectError("champ non modifiable refusé", () => q(`select public.admin_update_plan('starter', '{"rank": 9}')`), "non modifiable");
+  await expectError("quotas incomplets refusés", () => q(`select public.admin_update_plan('starter', '{"quotas": {"ai_analyses_per_day": 5}}')`), "manquant");
+  await expectError("quota hors bornes refusé", () => q(`select public.admin_update_plan('starter', '{"quotas": {"ai_analyses_per_day": -1, "combinations_per_day": 20, "simulations_per_day": 20, "simulation_max_iterations": 10000, "favorites_max": 50}}')`), "entre 0");
+  const st = (await q(`select public.admin_update_plan('starter', '{"monthly_price_xof": 2000, "features": [" Analyses IA ", "Combinaisons"]}') r`)).rows[0].r;
+  ok("prix Starter fixé, fonctionnalités nettoyées", st.monthly_price_xof === 2000 && st.features[0] === "Analyses IA");
+  await q(`select public.admin_update_plan('premium', '{"monthly_price_xof": 5000}')`);
+  ok("modification d'offre journalisée", (await q("select count(*)::int n from public.audit_logs where action='plan.update'")).rows[0].n === 2);
+  await expectError("modification directe des offres interdite (même administrateur)", () => q("update public.plans set monthly_price_xof=10 where id='expert'"), "permission denied");
+  await expectError("prestataire inconnu refusé", () => q(`select public.admin_set_billing_settings('{"provider": "stripe"}')`), "valeur autorisée");
+  await expectError("durées invalides refusées", () => q(`select public.admin_set_billing_settings('{"durations": [0, 3]}')`), "entre 1 et 24");
+  await expectError("durées en double refusées", () => q(`select public.admin_set_billing_settings('{"durations": [3, 3]}')`), "double");
+  await expectError("champ légal inconnu refusé", () => q(`select public.admin_set_legal_settings('{"siret": "x"}')`), "inconnu");
+  await expectError("champ légal trop long refusé", () => q(`select public.admin_set_legal_settings($1)`, [JSON.stringify({ rccm: "x".repeat(81) })]), "80 caractères");
+  ok("identité légale enregistrée", (await q(`select public.admin_set_legal_settings('{"rccm": "CI-ABJ-TEST", "email": "contact@test.ci"}') r`)).rows[0].r.rccm === "CI-ABJ-TEST");
+  await expectError("délai de réflexion inférieur à 24 h refusé", () => q(`select public.admin_set_rg_settings('{"coolingOffHours": 2}')`), "entre 24");
+});
+await as(null, async () => {
+  const pub = (await q("select public.get_public_settings() r")).rows[0].r;
+  ok("visiteur : identité légale et ressources d'aide lisibles", pub.legal.companyName === "GermySoft-Technology" && pub.legal.rccm === "CI-ABJ-TEST" && pub.responsibleGaming.coolingOffHours === 24);
+  ok("visiteur : paiement indisponible tant qu'aucun prestataire n'est choisi", pub.billing.available === false);
+  await expectError("visiteur : devis interdit", () => q("select public.payment_quote('starter', 1)"), "permission denied");
+});
+
+// Devis
+ok("devis : durée non proposée refusée", (await quote(U1, "starter", 2)).reason === "duration");
+ok("devis : offre sans prix refusée", (await quote(U1, "expert", 1)).reason === "price");
+ok("devis : offre Free non achetable", (await quote(U1, "free", 1)).reason === "plan");
+const q1 = await quote(U1, "starter", 1);
+ok("devis : nouvelle période de 30 jours, 2 000 FCFA", q1.ok && q1.mode === "new" && q1.amount_xof === 2000 && Math.abs(days(q1.period_end, q1.period_start) - 30) < 0.001, JSON.stringify(q1));
+
+// Commande : prestataire requis et connecté
+ok("commande : refusée sans prestataire choisi", (await begin(U1, "starter", 1)).reason === "no_provider");
+await as(ADM, async () => q(`select public.admin_set_billing_settings('{"provider": "cinetpay"}')`));
+ok("commande : refusée si le prestataire n'est pas connecté", (await begin(U1, "starter", 1)).reason === "provider_unavailable");
+await q("select public.payment_record_health('cinetpay', true, 120, 'Identifiants acceptés par CinetPay.')");
+ok("test de connexion réussi : état « connecté » horodaté", (await q("select state, last_checked_at from public.provider_status where id='cinetpay'")).rows.every((r) => r.state === "connected" && r.last_checked_at));
+ok("visiteur : paiement disponible via CinetPay", (await as(null, async () => (await q("select public.get_public_settings() r")).rows[0].r.billing)).providerName === "CinetPay");
+await as(U1, async () => {
+  await expectError("utilisateur : payment_begin interdit", () => q("select public.payment_begin($1,'starter',1)", [U1]), "permission denied");
+  await expectError("utilisateur : payment_apply interdit", () => q("select public.payment_apply(gen_random_uuid(),'success',1,'XOF',null,null,'webhook')"), "permission denied");
+  await expectError("utilisateur : test de connexion forcé interdit", () => q("select public.payment_record_health('cinetpay', true, 1, 'x')"), "permission denied");
+});
+const b1 = await begin(U1, "starter", 1);
+ok("commande créée : référence, montant et acheteur", b1.ok && /^GSP[A-Z0-9]{17}$/.test(b1.order.reference) && b1.order.amount_xof === 2000 && b1.order.buyer_email === "u1@pay.ci" && b1.order.status === "created");
+await q("select public.payment_set_checkout($1, true, 'https://checkout.cinetpay.com/payment/abc', 'tok', null)", [b1.order.id]);
+ok("page de paiement enregistrée : commande en attente", (await q("select status, checkout_url from public.payment_orders where id=$1", [b1.order.id])).rows[0].status === "pending");
+
+// Montant différent : aucun accès accordé
+const bBad = await begin(U1, "starter", 1);
+await q("select public.payment_set_checkout($1, true, 'https://x', null, null)", [bBad.order.id]);
+const rBad = await apply(bBad.order.id, "success", 1000);
+ok("montant différent : commande refusée, aucun abonnement", rBad.reason === "mismatch" && (await as(U1, async () => (await q("select public.get_my_account() a")).rows[0].a.plan.id)) === "free");
+ok("montant différent : anomalie journalisée", (await q("select count(*)::int n from public.audit_logs where action='payment.mismatch'")).rows[0].n === 1);
+ok("devise différente refusée", (await apply((await begin(U1, "starter", 1)).order.id, "success", 2000, "USD")).reason === "mismatch");
+
+// Paiement confirmé
+ok("paiement en attente : rien n'est accordé", (await apply(b1.order.id, "pending", null)).status === "pending");
+const r1 = await apply(b1.order.id, "success", 2000);
+ok("paiement confirmé : reçu numéroté", r1.status === "paid" && /^REC-\d{4}-000001$/.test(r1.receipt), JSON.stringify(r1));
+const acc1 = await as(U1, async () => (await q("select public.get_my_account() a")).rows[0].a);
+ok("paiement confirmé : offre Starter active 30 jours", acc1.plan.id === "starter" && Math.abs(days(acc1.subscription.current_period_end, new Date()) - 30) < 0.01);
+ok("paiement confirmé : notification au compte", (await q("select count(*)::int n from public.notifications where user_id=$1 and title='Paiement reçu'", [U1])).rows[0].n === 1);
+ok("paiement confirmé : journalisé", (await q("select count(*)::int n from public.audit_logs where action='payment.paid'")).rows[0].n === 1);
+const again = await apply(b1.order.id, "success", 2000, "XOF", "confirm");
+ok("seconde confirmation : sans effet (idempotent)", again.unchanged === true && (await q("select count(*)::int n from public.receipts")).rows[0].n === 1);
+ok("échec signalé après paiement : sans effet", (await apply(b1.order.id, "failed", null)).unchanged === true);
+ok("événements de paiement conservés", (await q("select count(*)::int n from public.payment_events where order_id=$1", [b1.order.id])).rows[0].n === 5);
+
+// Prolongation de la même offre
+const end1 = acc1.subscription.current_period_end;
+const qx = await quote(U1, "starter", 3);
+ok("devis : même offre, période ajoutée à l'échéance", qx.mode === "extend" && Math.abs(days(qx.period_end, end1) - 90) < 0.001);
+const bx = await begin(U1, "starter", 3);
+const rx = await apply(bx.order.id, "success", 6000);
+const acc2 = await as(U1, async () => (await q("select public.get_my_account() a")).rows[0].a);
+ok("prolongation : échéance repoussée de 90 jours, reçu 2", rx.status === "paid" && Math.abs(days(acc2.subscription.current_period_end, end1) - 90) < 0.001 && /000002$/.test(rx.receipt));
+
+// Montée d'offre : jours restants convertis au prorata des prix
+const qu = await quote(U1, "premium", 1);
+const remaining = days(acc2.subscription.current_period_end, new Date());
+ok("devis : montée d'offre avec conversion des jours restants", qu.mode === "upgrade" && Math.abs(qu.credit_days - Math.floor((remaining * 2000) / 5000)) <= 1, JSON.stringify(qu));
+const bu = await begin(U1, "premium", 1);
+const ru = await apply(bu.order.id, "success", 5000);
+const acc3 = await as(U1, async () => (await q("select public.get_my_account() a")).rows[0].a);
+ok("montée d'offre : Premium immédiat, 30 jours + jours convertis", ru.mode === "upgrade" && acc3.plan.id === "premium"
+  && Math.abs(days(acc3.subscription.current_period_end, new Date()) - (30 + qu.credit_days)) < 1.01);
+ok("montée d'offre : ancienne période clôturée", (await q("select count(*)::int n from public.subscriptions where user_id=$1 and status in ('active','trialing','past_due')", [U1])).rows[0].n === 1);
+ok("devis : offre inférieure refusée avant l'échéance", (await quote(U1, "starter", 1)).reason === "downgrade");
+
+// Isolation des données de paiement
+await as(U2, async () => {
+  ok("autre utilisateur : ne voit ni commandes ni reçus", (await q("select id from public.payment_orders")).rows.length === 0 && (await q("select id from public.receipts")).rows.length === 0);
+});
+await as(U1, async () => {
+  ok("utilisateur : voit ses commandes et ses reçus", (await q("select id from public.payment_orders")).rows.length === 5 && (await q("select id from public.receipts")).rows.length === 3);
+  ok("utilisateur : ne voit pas le détail des événements", (await q("select id from public.payment_events")).rows.length === 0);
+  await expectError("utilisateur : ne peut pas modifier une commande", () => q("update public.payment_orders set status='paid'"), "permission denied");
+  await expectError("utilisateur : ne peut pas créer de reçu", () => q("insert into public.receipts (number, order_id, seller, buyer, lines, total_xof, provider) values ('x', gen_random_uuid(), '{}', '{}', '[]', 1, 'x')"), "permission denied");
+});
+await expectError("reçu non modifiable", () => q("update public.receipts set total_xof = 1"), "ne peut pas être modifié");
+await expectError("reçu non supprimable", () => q("delete from public.receipts"), "ne peut pas être supprimé");
+
+// Remboursement (enregistré par un administrateur)
+await as(U2, async () => await expectError("non-administrateur : remboursement refusé", () => q("select public.admin_payment_refund($1, 'x')", [bu.order.id]), "administrateurs"));
+await as(ADM, async () => {
+  await expectError("remboursement sans motif refusé", () => q("select public.admin_payment_refund($1, ' ')", [bu.order.id]), "motif");
+  await expectError("remboursement d'une commande non payée refusé", () => q("select public.admin_payment_refund($1, 'x')", [bBad.order.id]), "payée");
+  const rf = (await q("select public.admin_payment_refund($1, 'Remboursement CinetPay n° 42') r", [bu.order.id])).rows[0].r;
+  ok("remboursement : période retirée", rf.subscription_revoked === true);
+  const ov = (await q("select public.admin_billing_overview(30) r")).rows[0].r;
+  ok("vue d'ensemble : montants mesurés sur les commandes réelles", ov.paid.count === 2 && ov.paid.amount_xof === 8000 && ov.refunded.amount_xof === 5000 && ov.by_status.failed === 2, JSON.stringify(ov).slice(0, 400));
+  const ud = (await q("select public.admin_user_detail($1) r", [U1])).rows[0].r;
+  ok("fiche utilisateur : commandes, abonnements et journal", ud.orders.length === 5 && ud.subscriptions.length >= 3 && ud.profile.email === "u1@pay.ci" && !("quote" in ud.orders[0]));
+});
+ok("après remboursement : retour à l'offre Free", (await as(U1, async () => (await q("select public.get_my_account() a")).rows[0].a.plan.id)) === "free");
+await as(U1, async () => await expectError("non-administrateur : fiche utilisateur refusée", () => q("select public.admin_user_detail($1)", [U2]), "administrateurs"));
+
+// Auto-exclusion : aucun achat
+await as(U2, async () => q("update public.responsible_gaming set self_excluded_until = now() + interval '3 days' where user_id=$1", [U2]));
+ok("auto-exclusion : devis refusé", (await quote(U2, "starter", 1)).reason === "self_excluded");
+ok("auto-exclusion : commande refusée", (await begin(U2, "starter", 1)).reason === "self_excluded");
+ok("auto-exclusion : suppression du compte refusée", (await q("select public.account_deletion_check($1) r", [U2])).rows[0].r.ok === false);
+ok("compte ordinaire : suppression possible", (await q("select public.account_deletion_check($1) r", [U4])).rows[0].r.ok === true);
+ok("compte administrateur : suppression refusée", (await q("select public.account_deletion_check($1) r", [ADM])).rows[0].r.ok === false);
+
+// Jeu responsable : délai de réflexion et temps mesuré par le serveur
+await as(U3, async () => {
+  let rg = (await q("select public.rg_set_limits(30, 60) r")).rows[0].r;
+  ok("limite ajoutée : effet immédiat", rg.daily_session_limit_minutes === 60 && rg.reality_check_minutes === 30 && rg.pending_effective_at === null);
+  rg = (await q("select public.rg_set_limits(30, 30) r")).rows[0].r;
+  ok("limite resserrée : effet immédiat", rg.daily_session_limit_minutes === 30);
+  rg = (await q("select public.rg_set_limits(15, 120) r")).rows[0].r;
+  ok("limite relevée : différée de 24 h", rg.daily_session_limit_minutes === 30 && rg.pending_daily_limit_minutes === 120
+    && Math.abs(days(rg.pending_effective_at, new Date()) - 1) < 0.01 && rg.reality_check_minutes === 15);
+  await expectError("assouplissement direct refusé", () => q("update public.responsible_gaming set daily_session_limit_minutes = 240 where user_id=$1", [U3]), "délai de réflexion");
+  await expectError("retrait direct de la limite refusé", () => q("update public.responsible_gaming set daily_session_limit_minutes = null where user_id=$1", [U3]), "délai de réflexion");
+  await expectError("échéance du délai non modifiable", () => q("update public.responsible_gaming set pending_effective_at = now() where user_id=$1", [U3]), "permission denied");
+  ok("resserrement direct accepté", (await q("update public.responsible_gaming set daily_session_limit_minutes = 20 where user_id=$1 returning user_id", [U3])).rows.length === 1);
+  ok("annulation de l'assouplissement", (await q("select public.rg_cancel_pending() r")).rows[0].r.pending_effective_at === null);
+  ok("retrait de la limite : différé", (await q("select public.rg_set_limits(null, null) r")).rows[0].r.daily_session_limit_minutes === 20);
+  await expectError("rappel hors bornes refusé", () => q("select public.rg_set_limits(5, null)"), "entre 15 et 240");
+});
+await db.exec("select set_config('gsp.rg_apply', 'on', false)");
+await q("update public.responsible_gaming set pending_effective_at = now() - interval '1 minute' where user_id=$1", [U3]);
+await db.exec("select set_config('gsp.rg_apply', 'off', false)");
+await as(U3, async () => {
+  const hb = (await q("select public.rg_heartbeat() r")).rows[0].r;
+  ok("délai écoulé : limite retirée au battement suivant", hb.limit === null && hb.minutes === 1);
+  ok("battements rapprochés : une seule minute comptée", (await q("select public.rg_heartbeat() r")).rows[0].r.minutes === 1);
+  await expectError("utilisateur : temps d'utilisation non modifiable", () => q("update public.usage_minutes set minutes = 0"), "permission denied");
+});
+await q("update public.usage_minutes set last_beat_at = now() - interval '2 minutes' where user_id=$1", [U3]);
+await as(U3, async () => {
+  ok("minute suivante comptée", (await q("select public.rg_heartbeat() r")).rows[0].r.minutes === 2);
+  await q("select public.rg_set_limits(null, 15)");
+});
+await q("update public.usage_minutes set minutes = 15 where user_id=$1", [U3]);
+await as(U3, async () => {
+  const hb = (await q("select public.rg_heartbeat() r")).rows[0].r;
+  ok("limite quotidienne atteinte signalée", hb.reached === true && hb.limit === 15);
+  const cq = (await q("select public.consume_quota('combinations_per_day') r")).rows[0].r;
+  ok("limite quotidienne atteinte : quotas refusés par le serveur", cq.allowed === false && cq.reason === "daily_limit");
+  ok("compte : minutes du jour renvoyées", (await q("select public.get_my_account() a")).rows[0].a.minutes_today >= 15);
+});
+await q("update public.usage_minutes set minutes = 0 where user_id=$1", [U3]);
+
+// Suspension
+await as(ADM, async () => {
+  await expectError("suspension sans motif refusée", () => q("select public.admin_set_suspension($1, true, '')", [U3]), "motif");
+  await expectError("auto-suspension refusée", () => q("select public.admin_set_suspension($1, true, 'x')", [ADM]), "propre compte");
+  await q("select public.admin_set_suspension($1, true, 'Fraude au paiement')", [U3]);
+});
+await q("insert into public.user_roles (user_id, role) values ($1, 'admin')", [U4]);
+await as(ADM, async () => await expectError("suspension d'un administrateur refusée", () => q("select public.admin_set_suspension($1, true, 'x')", [U4]), "rôle administrateur"));
+await q("delete from public.user_roles where user_id=$1", [U4]);
+const ban = (await q("select banned_until > now() + interval '50 years' b from auth.users where id=$1", [U3])).rows[0].b;
+ok("suspension : connexion bloquée par Supabase Auth", ban === true);
+await as(U3, async () => {
+  const a = (await q("select public.get_my_account() a")).rows[0].a;
+  ok("suspension : motif visible par l'utilisateur", a.profile.suspended_at && a.profile.suspended_reason === "Fraude au paiement");
+  ok("suspension : quotas refusés", (await q("select public.consume_quota('combinations_per_day') r")).rows[0].r.reason === "suspended");
+  await expectError("suspension : levée par l'utilisateur impossible", () => q("update public.profiles set suspended_at = null where id=$1", [U3]), "permission denied");
+});
+ok("suspension : achat refusé", (await quote(U3, "starter", 1)).reason === "suspended");
+await as(ADM, async () => q("select public.admin_set_suspension($1, false)", [U3]));
+ok("réactivation : connexion rétablie et journalisée", (await q("select banned_until from auth.users where id=$1", [U3])).rows[0].banned_until === null
+  && (await q("select count(*)::int n from public.audit_logs where action in ('user.suspend','user.reactivate')")).rows[0].n === 2);
+
+// Vérification planifiée et maintenance
+const bp = await begin(U4, "starter", 1);
+await q("select public.payment_set_checkout($1, true, 'https://x', null, null)", [bp.order.id]);
+await q("update public.payment_orders set created_at = now() - interval '5 minutes' where id=$1", [bp.order.id]);
+ok("vérification planifiée : commande en attente proposée", (await q("select id from public.payment_orders_to_reconcile(10)")).rows.some((r) => r.id === bp.order.id));
+await apply(bp.order.id, "pending", null, "XOF", "reconcile");
+ok("vérification planifiée : commande vérifiée écartée pendant 10 minutes", !(await q("select id from public.payment_orders_to_reconcile(10)")).rows.some((r) => r.id === bp.order.id));
+await q("update public.payment_orders set created_at = now() - interval '25 hours' where id=$1", [bp.order.id]);
+await as(ADM, async () => {
+  await q("select public.admin_set_plan($1, 'premium', now() + interval '2 days')", [U2]);
+  await q("select public.admin_set_plan($1, 'starter', now() + interval '1 day')", [U4]);
+  await q("select public.admin_set_plan($1, 'starter', now() + interval '2 days')", [U5]);
+});
+await q("update public.subscriptions set current_period_end = now() - interval '1 hour' where user_id=$1 and status='active'", [U4]);
+const mt = (await q("select private.run_billing_maintenance() r")).rows[0].r;
+ok("maintenance : échéance passée → offre Free et notification", mt.expired === 1
+  && (await q("select plan_id from public.subscriptions where user_id=$1 and status='active'", [U4])).rows[0].plan_id === "free"
+  && (await q("select count(*)::int n from public.notifications where user_id=$1 and title='Offre arrivée à échéance'", [U4])).rows[0].n === 1);
+ok("maintenance : rappel avant échéance, jamais pendant une auto-exclusion", mt.reminded === 1
+  && (await q("select count(*)::int n from public.notifications where user_id=$1 and title='Votre offre arrive à échéance'", [U5])).rows[0].n === 1
+  && (await q("select count(*)::int n from public.notifications where user_id=$1 and title='Votre offre arrive à échéance'", [U2])).rows[0].n === 0, JSON.stringify(mt));
+ok("maintenance : rappel non répété", (await q("select private.run_billing_maintenance() r")).rows[0].r.reminded === 0);
+ok("maintenance : commande non payée expirée", mt.orders_expired >= 1 && (await q("select status from public.payment_orders where id=$1", [bp.order.id])).rows[0].status === "expired");
+ok("maintenance : état de la dernière exécution enregistré", await q("select value from public.app_settings where key='billing_state'").then((r) => r.rows[0].value.reminded === 0 && Boolean(r.rows[0].value.at)));
+}
 
 console.log("\nSecret des tâches planifiées");
 const secret = (await q("select value from private.app_secrets where name='cron_secret'")).rows[0].value;

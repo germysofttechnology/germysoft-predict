@@ -3,6 +3,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Logo } from "@/components/brand/Logo";
+import { LegalLinks } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { env } from "@/config/env";
@@ -243,6 +244,7 @@ export default function Login() {
           <p className="mt-10 border-t pt-5 text-[12px] leading-relaxed text-muted-foreground">
             Réservé aux personnes majeures. Les estimations ne garantissent aucun gain et parier comporte un risque de perte.
           </p>
+          <LegalLinks className="mt-2" />
         </div>
       </section>
     </div>

@@ -5,8 +5,8 @@ import { useAuth } from "@/providers/AuthProvider";
 import type { UserRole } from "@/types/domain";
 import { EmptyState } from "@/components/common/states";
 import { LogoMark } from "@/components/brand/Logo";
-import { SelfExcludedScreen } from "@/components/layout/ResponsibleGate";
-import { isSelfExcluded } from "@/services/account";
+import { DailyLimitScreen, SelfExcludedScreen, SuspendedScreen } from "@/components/layout/ResponsibleGate";
+import { dailyLimitReached, isSelfExcluded, isSuspended } from "@/services/account";
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { session, account, loading } = useAuth();
@@ -22,8 +22,14 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     );
   }
   if (!session) return <Navigate to="/connexion" replace state={{ from: location.pathname }} />;
-  const excludedUntil = session.mode === "live" ? isSelfExcluded(account) : null;
-  if (excludedUntil) return <SelfExcludedScreen until={excludedUntil} />;
+  if (session.mode === "live") {
+    const suspended = isSuspended(account);
+    if (suspended) return <SuspendedScreen reason={suspended.reason} />;
+    const excludedUntil = isSelfExcluded(account);
+    if (excludedUntil) return <SelfExcludedScreen until={excludedUntil} />;
+    const limit = dailyLimitReached(account);
+    if (limit) return <DailyLimitScreen limit={limit} />;
+  }
   return <>{children}</>;
 }
 

@@ -123,3 +123,10 @@ describe("combinator : simulation", () => {
     expect(quotaMessage({ allowed: false, reason: "quota_exceeded", used: 20, limit: 20 }, "simulate")).toContain("simulations");
   });
 });
+
+describe("refus liés au compte (Phase 10)", () => {
+  it("limite quotidienne et suspension : messages dédiés, jamais « quota atteint »", () => {
+    expect(quotaMessage({ allowed: false, reason: "daily_limit" }, "generate")).toMatch(/Limite d'utilisation quotidienne/);
+    expect(quotaMessage({ allowed: false, reason: "suspended" }, "simulate")).toMatch(/Compte suspendu/);
+  });
+});

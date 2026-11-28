@@ -19,8 +19,8 @@ Plateforme d'intelligence artificielle et de prédiction sportive éditée par *
 | 7 | Générateur de combinaisons (exhaustif ou optimisé, 2 à 8 sélections, corrélations exactes d'une même rencontre) et simulateur Monte-Carlo (10 000 à 100 000 tirages, scénarios hypothétiques) | ✅ Livrée |
 | 8 | Value Bets (moteur contre cotes sans marge, avertissements, première détection figée), matchs en direct (synchronisation économe en quota, estimation indicative), notifications (application, temps réel, e-mail) | ✅ Livrée |
 | 9 | Historique (règlement automatique sur le score du temps réglementaire, cote de clôture), autopsie factuelle, Performance Lab (Brier, log loss, calibration, intervalles de confiance, ROI et CLV des value bets, backtests) | ✅ Livrée |
-| 10 | Administration complète et monétisation | ⏭️ Suivante |
-| 11 | Tests et optimisation | Planifiée |
+| 10 | Administration complète (utilisateurs et suspensions, offres et prix, paiements, paramètres légaux, journal paginé), monétisation (CinetPay ou Paystack, prépayé, reçus), jeu responsable renforcé (temps compté par le serveur, délai de réflexion, pause), pages légales, export et suppression du compte | ✅ Livrée |
+| 11 | Tests et optimisation | ⏭️ Suivante |
 
 Voir [docs/ROADMAP.md](docs/ROADMAP.md) et [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -39,8 +39,8 @@ L'application se connecte au projet Supabase **GermySoftPredict** (URL et clé *
 | `npm run dev` | Serveur de développement |
 | `npm run build` | Build de production (`dist/`) |
 | `npm run build:preview` | Build statique autonome (chemins relatifs + routage par hash) |
-| `npm test` | 210 tests unitaires : moteur statistique, orchestrateur IA, consensus, combinaisons et simulateur, value bets, estimation en direct, règlement et statistiques de performance (parité avec SQL), autopsie, e-mails, adaptateurs fournisseurs, conversions (Vitest) |
-| `npm run test:db` | 385 tests du schéma SQL, des RLS, des imports, du moteur, de l'orchestrateur IA, du consensus, des combinaisons, des value bets, du direct, des notifications, du règlement et du Performance Lab (Postgres embarqué) |
+| `npm test` | 228 tests unitaires : moteur statistique, orchestrateur IA, consensus, combinaisons et simulateur, value bets, estimation en direct, règlement et statistiques de performance (parité avec SQL), autopsie, paiements (CinetPay, Paystack, signatures, adresse de retour), e-mails, adaptateurs fournisseurs, conversions (Vitest) |
+| `npm run test:db` | 489 tests du schéma SQL, des RLS, des imports, du moteur, de l'orchestrateur IA, du consensus, des combinaisons, des value bets, du direct, des notifications, du règlement, du Performance Lab, des paiements, de la suspension et du jeu responsable (Postgres embarqué) |
 | `npm run lint` / `npm run typecheck` | Qualité du code |
 
 ## Activer les IA (Phase 5)
@@ -65,6 +65,14 @@ Les probabilités viennent de la matrice des scores publiée par le moteur : exa
 - **Notifications** : value bets et mouvements de cotes sur les favoris (rencontre, équipe, compétition), coup d'envoi, buts et score final des rencontres suivies, analyses IA terminées. Préférences dans Paramètres ; aucune alerte de cote pendant une auto-exclusion ; affichage en temps réel (Supabase Realtime).
 - **E-mails** (facultatif) : ajouter `RESEND_API_KEY` dans Supabase Secrets, renseigner l'expéditeur (domaine vérifié dans Resend) et l'adresse de l'application dans Administration › Alertes et direct, puis « Tester la connexion ». L'option e-mail des utilisateurs reste bloquée tant que ce test n'a pas réussi.
 
+## Administration, monétisation et jeu responsable (Phase 10)
+
+- **Paiement** : CinetPay (Wave, Orange Money, MTN MoMo, Moov Money) ou Paystack (Wave, Orange Money, MTN MoMo, carte), au choix de l'administrateur. Prépayé, sans prélèvement automatique : un mois vaut 30 jours. La page de paiement est créée par l'Edge Function `payments` ; les clés restent dans Supabase Secrets. Une période n'est accordée qu'après vérification auprès du prestataire (montant et devise identiques à la commande), une seule fois, que l'information arrive par la notification du prestataire, par le retour de l'utilisateur ou par la vérification planifiée (toutes les 10 minutes). Prolonger la même offre ajoute la période à l'échéance ; passer à une offre supérieure est immédiat et convertit les jours restants au prorata des prix. Reçu numéroté (REC-AAAA-NNNNNN), imprimable, non modifiable ; ce n'est pas une facture normalisée. Rappel avant échéance, retour à Free à l'échéance. Le paiement n'est jamais proposé tant que le prestataire n'a pas réussi un test de connexion.
+- **Administration** : onglets Offres et paiements (revenus mesurés sur les commandes réellement payées, prix et quotas, prestataire, test de connexion, commandes, remboursement enregistré), Utilisateurs (filtres, pagination, fiche avec commandes, temps du jour, attribution d'une offre à durée limitée, suspension motivée qui bloque aussi la connexion), Paramètres (identité de l'éditeur, délai de réflexion, ressources d'aide, adresse de l'application), Journal d'audit paginé et filtrable.
+- **Jeu responsable** : temps d'utilisation compté par le serveur sur tous les appareils ; limite quotidienne ferme (accès suspendu jusqu'à minuit UTC et quotas refusés par le serveur) ; une limite se resserre immédiatement mais ne se relève qu'après un délai de réflexion (24 h par défaut) ; pause de 1 ou 3 jours en plus de l'auto-exclusion ; aucun achat pendant une pause ou une auto-exclusion.
+- **Pages légales publiques** : mentions légales, conditions générales d'utilisation et de vente, politique de confidentialité, jeu responsable. L'identité de l'éditeur vient de l'administration ; un champ vide s'affiche « Non renseigné ». Ces textes sont des modèles à faire valider par un conseil juridique.
+- **Données personnelles** : export JSON depuis le profil ; suppression du compte (mot de passe et confirmation « SUPPRIMER », refusée pendant une auto-exclusion) ; les reçus sont conservés, détachés du compte.
+
 ## Historique et Performance Lab (Phase 9)
 
 - **Règlement automatique** : dès qu'une rencontre passe à « terminée », « annulée » ou « abandonnée », la base règle ses prédictions (moteur, consensus) et ses value bets, puis un balayage quotidien (03 h 40 UTC) rattrape les oubliés. Les paris sont réglés sur le **score du temps réglementaire (90 minutes)** : prolongation et tirs au but ne comptent pas. Si la source ne fournit pas ce score pour une rencontre de coupe, la prédiction reste « non réglée » avec la raison, jamais devinée. « Remboursé sans nul » est remboursé sur un nul ; une rencontre annulée ou abandonnée rembourse tout. Un règlement définitif ne change plus jamais.
@@ -79,7 +87,7 @@ React 18, TypeScript (strict), Vite 6, Tailwind CSS 3 (conventions shadcn/ui), R
 
 ## Règles non négociables
 
-1. **Aucune clé secrète dans le frontend.** Clés OpenAI, Anthropic, DeepSeek, API-Football, Sportmonks, The Odds API, football-data.org : uniquement dans **Supabase Secrets**, utilisées par les Edge Functions.
+1. **Aucune clé secrète dans le frontend.** Clés OpenAI, Anthropic, DeepSeek, API-Football, Sportmonks, The Odds API, football-data.org, Resend, CinetPay, Paystack : uniquement dans **Supabase Secrets**, utilisées par les Edge Functions.
 2. **Aucune donnée inventée.** Une statistique absente de la source reste absente ; un fournisseur non testé n'est jamais affiché « Connecté ».
 3. **Démo clairement identifiée.** Bandeau permanent, badges « Démo », équipes fictives.
 4. **Aucune promesse de gain**, aucun placement automatique de pari.

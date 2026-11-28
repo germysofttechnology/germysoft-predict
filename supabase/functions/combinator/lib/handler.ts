@@ -40,6 +40,9 @@ export interface HandlerResponse {
 export function quotaMessage(q: QuotaResult, job: "generate" | "simulate"): string {
   if (q.reason === "self_excluded")
     return "Auto-exclusion active : les combinaisons et simulations sont suspendues jusqu'à la fin de la période choisie.";
+  if (q.reason === "daily_limit")
+    return "Limite d'utilisation quotidienne atteinte : les combinaisons et simulations reprendront demain (minuit UTC).";
+  if (q.reason === "suspended") return "Compte suspendu : les combinaisons et simulations sont indisponibles.";
   if (q.reason === "iterations_exceeded")
     return `Votre offre autorise ${(q.max_iterations ?? 10000).toLocaleString("fr-FR")} tirages au maximum par simulation.`;
   const what = job === "generate" ? "générations de combinaisons" : "simulations";

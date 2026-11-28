@@ -712,6 +712,80 @@ export type Database = {
           },
         ];
       };
+      payment_orders: {
+        Row: {
+          id: string;
+          reference: string;
+          user_id: string | null;
+          plan_id: Database["public"]["Enums"]["plan_tier"];
+          months: number;
+          unit_price_xof: number;
+          amount_xof: number;
+          currency: string;
+          provider: "cinetpay" | "paystack";
+          status: "created" | "pending" | "paid" | "failed" | "cancelled" | "expired" | "refunded";
+          checkout_url: string | null;
+          provider_tx: string | null;
+          payment_method: string | null;
+          failure_reason: string | null;
+          quote: Json;
+          period_start: string | null;
+          period_end: string | null;
+          subscription_id: string | null;
+          buyer_email: string | null;
+          buyer_name: string | null;
+          created_at: string;
+          updated_at: string;
+          last_checked_at: string | null;
+          paid_at: string | null;
+          refunded_at: string | null;
+          refund_note: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      payment_events: {
+        Row: {
+          id: number;
+          order_id: string;
+          source: string;
+          outcome: string;
+          amount_xof: number | null;
+          currency: string | null;
+          detail: Json;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      receipts: {
+        Row: {
+          id: string;
+          number: string;
+          order_id: string;
+          user_id: string | null;
+          issued_at: string;
+          seller: Json;
+          buyer: Json;
+          lines: Json;
+          total_xof: number;
+          currency: string;
+          provider: string;
+          payment_method: string | null;
+          provider_tx: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      usage_minutes: {
+        Row: { user_id: string; day: string; minutes: number; last_beat_at: string | null };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       plans: {
         Row: {
           active: boolean;
@@ -820,6 +894,8 @@ export type Database = {
           id: string;
           locale: string;
           notification_prefs: Json;
+          suspended_at: string | null;
+          suspended_reason: string | null;
           terms_accepted_at: string | null;
           timezone: string;
           updated_at: string;
@@ -877,6 +953,8 @@ export type Database = {
       responsible_gaming: {
         Row: {
           daily_session_limit_minutes: number | null;
+          pending_daily_limit_minutes: number | null;
+          pending_effective_at: string | null;
           reality_check_minutes: number | null;
           self_excluded_until: string | null;
           updated_at: string;
@@ -1085,6 +1163,19 @@ export type Database = {
       get_performance: { Args: { _market?: string; _days?: number | null; _competition?: string | null }; Returns: Json };
       admin_settlement_overview: { Args: Record<string, never>; Returns: Json };
       admin_settle_now: { Args: Record<string, never>; Returns: Json };
+      get_public_settings: { Args: Record<string, never>; Returns: Json };
+      payment_quote: { Args: { _plan: Database["public"]["Enums"]["plan_tier"]; _months: number }; Returns: Json };
+      rg_set_limits: { Args: { _reality: number | null; _daily: number | null }; Returns: Json };
+      rg_cancel_pending: { Args: Record<string, never>; Returns: Json };
+      rg_heartbeat: { Args: Record<string, never>; Returns: Json };
+      admin_set_billing_settings: { Args: { _settings: Json }; Returns: Json };
+      admin_set_legal_settings: { Args: { _settings: Json }; Returns: Json };
+      admin_set_rg_settings: { Args: { _settings: Json }; Returns: Json };
+      admin_update_plan: { Args: { _plan: Database["public"]["Enums"]["plan_tier"]; _patch: Json }; Returns: Json };
+      admin_set_suspension: { Args: { _target: string; _suspend: boolean; _reason?: string | null }; Returns: undefined };
+      admin_billing_overview: { Args: { _days?: number }; Returns: Json };
+      admin_payment_refund: { Args: { _order: string; _note: string }; Returns: Json };
+      admin_user_detail: { Args: { _target: string }; Returns: Json };
     };
     Enums: {
       match_status: "scheduled" | "live" | "finished" | "postponed" | "cancelled" | "abandoned";

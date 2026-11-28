@@ -22,11 +22,15 @@
   18. `schedule_live_notifications` — direct toutes les 5 minutes (appel seulement si nécessaire), e-mails toutes les 10 minutes, maintenance des alertes (03:50 UTC), notifications dans la publication Realtime
   19. `history_performance` — rencontres : `decided_in` et score du temps réglementaire ; règlement automatique des prédictions et des value bets (déclencheur `matches_settle`, `private.settle_match`, définitif) ; cote de clôture (`private.closing_line`, `odds_snapshots.is_closing`) ; `get_performance` (statistiques suffisantes du Performance Lab, RLS appliquée) ; vue d'ensemble et règlement manuel administrateur
   20. `schedule_settlement` — balayage de règlement quotidien (03:40 UTC)
-- `tests/rls.test.mjs` — 385 tests exécutés sur un Postgres embarqué (`npm run test:db`), dont la parité SQL / TypeScript du consensus (`tests/consensus_vectors.json`), des value bets (`tests/value_vectors.json`) et du règlement et du Performance Lab (`tests/performance_vectors.json`, jeu de données dans `tests/performance_vectors.src.ts`).
+  21. `billing_admin_rg` — prestataires de paiement (CinetPay, Paystack) ; commandes, événements de paiement et reçus numérotés immuables ; devis et attribution des périodes (prolongation, montée d'offre au prorata) ; remboursement enregistré ; échéances et rappels ; offres modifiables par fonction uniquement (`admin_update_plan`) ; suspension de compte (bloque aussi Supabase Auth) ; jeu responsable : délai de réflexion (`rg_set_limits`), temps d'utilisation compté par le serveur (`rg_heartbeat`), limite quotidienne appliquée aux quotas ; identité légale et paramètres publics (`get_public_settings`) ; fiche utilisateur et vue d'ensemble des paiements pour l'administration
+  22. `schedule_billing` — vérification des commandes en attente toutes les 10 minutes (appel seulement si nécessaire) et maintenance de facturation quotidienne (04:20 UTC)
+- `tests/rls.test.mjs` — 489 tests exécutés sur un Postgres embarqué (`npm run test:db`), dont la parité SQL / TypeScript du consensus (`tests/consensus_vectors.json`), des value bets (`tests/value_vectors.json`) et du règlement et du Performance Lab (`tests/performance_vectors.json`, jeu de données dans `tests/performance_vectors.src.ts`).
 - `functions/sports-sync/` — Edge Function de synchronisation (déployée, `verify_jwt = false`, authentification interne : admin JWT ou secret de tâche planifiée).
 - `functions/stats-engine/` — Edge Function du moteur statistique (déployée, même authentification). Le moteur lui-même est dans `functions/_shared/engine/`.
 - `functions/ai-orchestrator/` — GermySoft AI Orchestrator (déployé, même authentification ; les utilisateurs connectés peuvent lancer `analyze`, soumis au quota de leur offre).
 - `functions/combinator/` — générateur de combinaisons et simulateur (déployé, `verify_jwt = false`, utilisateur connecté uniquement, quotas de l'offre). Le calcul est dans `functions/_shared/combos/`.
+- `functions/payments/` — paiements (`checkout`, `confirm`, `health`, `reconcile`) et notifications des prestataires (`?provider=cinetpay|paystack`, signature vérifiée). `verify_jwt = false`, authentification interne. Le statut, le montant et la devise sont toujours relus auprès de l'API du prestataire. Secrets : `CINETPAY_API_KEY`, `CINETPAY_SITE_ID`, `CINETPAY_SECRET_KEY`, `PAYSTACK_SECRET_KEY`.
+- `functions/account/` — suppression du compte par son titulaire (confirmation « SUPPRIMER », refusée pendant une auto-exclusion ou un paiement en cours ; reçus conservés, détachés du compte).
 - `functions/notify-email/` — envoi des notifications par e-mail via Resend (déployé, `verify_jwt = false` ; `dispatch` par la tâche planifiée ou un administrateur, `health` et `test` réservés aux administrateurs). Secret : `RESEND_API_KEY`.
 - `functions/sports-sync/` gère aussi la tâche `live` (scores, minute et phase des matchs en cours) et transmet, quand le fournisseur les donne, la façon dont la rencontre s'est décidée (`decided_in` : temps réglementaire, prolongation, tirs au but) et le score à 90 minutes, nécessaires au règlement (version 5).
 
@@ -47,6 +51,13 @@ Déploiement des fonctions avec la CLI : `supabase functions deploy sports-sync 
 1. Créer un compte Resend, vérifier le domaine d'envoi (enregistrements DNS) et créer une clé d'API.
 2. Supabase › Edge Functions › Secrets : `RESEND_API_KEY`.
 3. Application › Administration › Alertes et direct : expéditeur (ex. `GermySoft-Predict <alertes@votre-domaine.ci>`), adresse de l'application, « Enregistrer », puis « Tester la connexion » et « M'envoyer un e-mail d'essai ». Les utilisateurs peuvent ensuite activer l'e-mail dans Paramètres.
+
+## Activer le paiement
+1. Ouvrir un compte marchand CinetPay (Wave, Orange Money, MTN MoMo, Moov Money) ou Paystack (Wave, Orange Money, MTN MoMo, carte) et faire valider l'activité (vente d'abonnements d'analyse, aucune prise de paris).
+2. Supabase › Edge Functions › Secrets : `CINETPAY_API_KEY`, `CINETPAY_SITE_ID` et `CINETPAY_SECRET_KEY` (signature des notifications), ou `PAYSTACK_SECRET_KEY`.
+3. Paystack uniquement : déclarer l'adresse de notification affichée dans Administration › Offres et paiements comme « Webhook URL ». CinetPay la reçoit à chaque paiement.
+4. Administration › Paramètres : adresse de l'application (le retour après paiement n'est accepté que vers elle), identité de l'éditeur.
+5. Administration › Offres et paiements : prix des offres (au moins 100 FCFA, multiple de 5), prestataire actif, puis « Tester la connexion ». Le paiement n'est proposé qu'après un test réussi.
 
 ## Règlement des prédictions
 Automatique : dès qu'une rencontre est importée comme terminée, annulée ou abandonnée, ses prédictions et ses value bets sont réglés sur le score du temps réglementaire, puis un balayage quotidien rattrape les rencontres restantes. Administration › Règlement affiche les compteurs, la dernière exécution, les rencontres « non réglées » (motif : score du temps réglementaire non fourni, rencontre sans score…) et permet de « Régler maintenant ». Un règlement définitif ne peut plus être modifié.

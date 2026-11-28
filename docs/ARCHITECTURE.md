@@ -18,6 +18,8 @@
 │                       connexion réels → statut des fournisseurs             │
 │   • combinator        générateur de combinaisons et simulateur (déployé)    │
 │   • notify-email      notifications par e-mail via Resend (déployé)         │
+│   • payments          paiement CinetPay / Paystack, notifications signées   │
+│   • account           suppression du compte par son titulaire               │
 │  Règlement des prédictions : en SQL (déclencheur + pg_cron, Phase 9)        │
 │  pg_cron / files d'attente : traitements lourds asynchrones                 │
 └─────────────────────────────────────────────────────────────────────────────┘
@@ -33,6 +35,7 @@
 | `types/consensus.ts` | Consensus (entrées, poids, dispersion, divergences), performance des sources, réglages |
 | `types/value.ts`, `types/live.ts` | Value bets (signal, avertissements, première détection) ; tableau du direct (minute, phase, score) |
 | `types/history.ts` | Historique (rencontre, prédictions réglées, état, filtres, pagination) |
+| `services/billing.ts` | Devis, paiement (Edge Function `payments`), commandes, reçus, informations publiques et légales |
 | `lib/stats/` | Outils mathématiques de l'interface : cotes (marge, sans marge, EV), Brier/log loss, consensus, value bets (copie de la détection SQL), estimation en direct, règlement et cote de clôture (copie SQL), statistiques du Performance Lab (agrégation, intervalles, calibration, verdicts), autopsie, RNG déterministe |
 | `@engine` → `supabase/functions/_shared/engine/` | Moteur statistique pur, partagé entre l'Edge Function et le navigateur (démo) |
 | `@combos` → `supabase/functions/_shared/combos/` | Combinaisons (sélections, corrélations, générateur) et simulateur Monte-Carlo, partagés entre l'Edge Function `combinator` et la démo |
@@ -40,9 +43,9 @@
 | `services/demo/` | Catalogue d'équipes **fictives**, générateur de journée cohérent, historique de six semaines prédit par le vrai moteur dans un Web Worker (`historyWorker.ts`, repli sur le fil principal) |
 | `services/supabase/` | Client public (null si non configuré) |
 | `providers/` | Thème, authentification (Supabase ou démo), source de données |
-| `components/` | `ui/` (primitives), `brand/` (logo, barre 1X2), `layout/`, `dashboard/`, `match/`, `combos/`, `history/` (autopsie), `admin/` (dont le règlement), `common/` (dont le bouton Suivre) |
+| `components/` | `ui/` (primitives), `brand/` (logo, barre 1X2), `layout/`, `dashboard/`, `match/`, `combos/`, `history/` (autopsie), `admin/` (dont le règlement, les offres et paiements, les paramètres et la fiche utilisateur), `common/` (dont le bouton Suivre) |
 | `hooks/` | Requêtes TanStack Query (`useData`), notifications en temps réel (`useNotificationsRealtime`) |
-| `pages/` | Connexion, Dashboard, Matchs du jour, Tous les matchs, Prédictions IA, Consensus IA, Analyse approfondie, Générateur de combinaisons, Value Bets, Simulateur, Matchs en direct, Historique, Performance Lab, Notifications, compte, administration, fiches modules, 404 |
+| `pages/` | Connexion, Dashboard, Matchs du jour, Tous les matchs, Prédictions IA, Consensus IA, Analyse approfondie, Générateur de combinaisons, Value Bets, Simulateur, Matchs en direct, Historique, Performance Lab, Notifications, compte, abonnements et reçu, pages légales publiques, administration, fiches modules, 404 |
 
 ## Principes
 
@@ -211,6 +214,31 @@ Navigateur ─► get_performance (RLS) ─► statistiques suffisantes ─► f
 | Autopsie | Rang et probabilité du score réel dans la matrice, surprise (≥ 50 % attendue, ≥ 25 % plausible, ≥ 12 % surprise, sinon grosse surprise), mouvement des cotes, qualité des données, xG si fournis ; aucun facteur non mesuré |
 
 Parité : `supabase/tests/performance_vectors.json` est produit par `aggregatePerformance` (Vitest) et comparé au résultat de `get_performance` sur le même jeu inséré en base (PGlite).
+
+## Paiement et abonnements (Phase 10)
+
+```
+Navigateur ─► payment_quote (devis, RLS) ─► « Payer »
+Navigateur ─► Edge Function payments {checkout} ─► payment_begin (contrôles, commande) ─► prestataire : page de paiement
+                                                                  └─► payment_set_checkout (en attente)
+Prestataire ─► payments?provider=… (signature) ─┐
+Navigateur ─► payments {confirm}               ├─► API du prestataire (statut, montant, devise) ─► payment_apply (idempotent)
+pg_cron */10 ─► payments {reconcile}           ─┘        ├─ private.grant_paid_period : prolongation / nouvelle offre / montée au prorata
+                                                          ├─ private.issue_receipt : REC-AAAA-NNNNNN (immuable)
+                                                          └─ notification « Paiement reçu » + journal d'audit
+pg_cron 04:20 UTC ─► private.run_billing_maintenance : rappels, échéances (retour à Free), commandes expirées, limites différées
+```
+
+| Règle | Où |
+| ----- | -- |
+| Aucune période sans relecture chez le prestataire | `handler.ts` (`verifyAndApply`) puis `payment_apply` |
+| Montant et devise identiques à la commande | `payment_apply` (sinon `failed` + `payment.mismatch`) |
+| Une seule attribution par commande | verrou de ligne, statut `paid`/`refunded` final |
+| Paiement proposé seulement après un test réussi | `payment_begin`, `get_public_settings` |
+| Aucun achat en auto-exclusion ou suspension | `private.billing_quote` |
+| Retour uniquement vers la page Abonnements de l'application | `buildReturnUrl` |
+| Limite assouplie seulement après le délai de réflexion | `rg_set_limits` + déclencheur `guard_self_exclusion` |
+| Temps d'utilisation mesuré côté serveur | `rg_heartbeat` (une minute au plus toutes les 50 s) |
 
 ## Sécurité
 
