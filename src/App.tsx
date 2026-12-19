@@ -1,3 +1,4 @@
+import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
 import { BrowserRouter, HashRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
@@ -10,30 +11,33 @@ import { RequireAuth, RequireRole } from "@/routes/guards";
 import { ALL_NAV_ITEMS } from "@/config/navigation";
 import { env } from "@/config/env";
 import Login from "@/pages/Login";
-import Dashboard from "@/pages/Dashboard";
-import MatchesToday from "@/pages/MatchesToday";
-import ModulePage from "@/pages/ModulePage";
-import Signup from "@/pages/Signup";
-import ResetPassword from "@/pages/ResetPassword";
-import Profile from "@/pages/Profile";
-import Settings from "@/pages/Settings";
-import Favorites from "@/pages/Favorites";
-import Subscriptions from "@/pages/Subscriptions";
-import NotificationsPage from "@/pages/Notifications";
-import Admin from "@/pages/Admin";
-import AllMatches from "@/pages/AllMatches";
-import DeepAnalysis from "@/pages/DeepAnalysis";
-import AiPredictions from "@/pages/AiPredictions";
-import Consensus from "@/pages/Consensus";
-import Combinations from "@/pages/Combinations";
-import Simulator from "@/pages/Simulator";
-import ValueBets from "@/pages/ValueBets";
-import History from "@/pages/History";
-import Performance from "@/pages/Performance";
-import Live from "@/pages/Live";
-import NotFound from "@/pages/NotFound";
-import Receipt from "@/pages/Receipt";
-import { LegalNotice, Privacy, ResponsibleGaming, Terms } from "@/pages/Legal";
+const Dashboard = lazy(() => import("@/pages/Dashboard"));
+const MatchesToday = lazy(() => import("@/pages/MatchesToday"));
+const ModulePage = lazy(() => import("@/pages/ModulePage"));
+const Signup = lazy(() => import("@/pages/Signup"));
+const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
+const Profile = lazy(() => import("@/pages/Profile"));
+const Settings = lazy(() => import("@/pages/Settings"));
+const Favorites = lazy(() => import("@/pages/Favorites"));
+const Subscriptions = lazy(() => import("@/pages/Subscriptions"));
+const NotificationsPage = lazy(() => import("@/pages/Notifications"));
+const Admin = lazy(() => import("@/pages/Admin"));
+const AllMatches = lazy(() => import("@/pages/AllMatches"));
+const DeepAnalysis = lazy(() => import("@/pages/DeepAnalysis"));
+const AiPredictions = lazy(() => import("@/pages/AiPredictions"));
+const Consensus = lazy(() => import("@/pages/Consensus"));
+const Combinations = lazy(() => import("@/pages/Combinations"));
+const Simulator = lazy(() => import("@/pages/Simulator"));
+const ValueBets = lazy(() => import("@/pages/ValueBets"));
+const History = lazy(() => import("@/pages/History"));
+const Performance = lazy(() => import("@/pages/Performance"));
+const Live = lazy(() => import("@/pages/Live"));
+const NotFound = lazy(() => import("@/pages/NotFound"));
+const Receipt = lazy(() => import("@/pages/Receipt"));
+const LegalNotice = lazy(() => import("@/pages/Legal").then((m) => ({ default: m.LegalNotice })));
+const Privacy = lazy(() => import("@/pages/Legal").then((m) => ({ default: m.Privacy })));
+const ResponsibleGaming = lazy(() => import("@/pages/Legal").then((m) => ({ default: m.ResponsibleGaming })));
+const Terms = lazy(() => import("@/pages/Legal").then((m) => ({ default: m.Terms })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -43,8 +47,15 @@ const queryClient = new QueryClient({
 
 const Router = env.useHashRouter ? HashRouter : BrowserRouter;
 
+/** Affiché pendant le chargement d'une page (le menu reste visible dans l'espace connecté). */
+function PageLoading({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<div className="grid min-h-[40vh] place-items-center text-sm text-muted-foreground">Chargement…</div>}>{children}</Suspense>
+  );
+}
+
 /** Pages déjà opérationnelles ; les autres affichent leur fiche de module. */
-const IMPLEMENTED: Record<string, () => JSX.Element | null> = {
+const IMPLEMENTED: Record<string, ComponentType> = {
   "/matchs-du-jour": MatchesToday,
   "/matchs": AllMatches,
   "/predictions": AiPredictions,
@@ -79,17 +90,61 @@ export default function App() {
               <Router>
                 <Routes>
                   <Route path="/connexion" element={<Login />} />
-                  <Route path="/inscription" element={<Signup />} />
-                  <Route path="/reinitialisation" element={<ResetPassword />} />
-                  <Route path="/mentions-legales" element={<LegalNotice />} />
-                  <Route path="/conditions" element={<Terms />} />
-                  <Route path="/confidentialite" element={<Privacy />} />
-                  <Route path="/jeu-responsable" element={<ResponsibleGaming />} />
+                  <Route
+                    path="/inscription"
+                    element={
+                      <PageLoading>
+                        <Signup />
+                      </PageLoading>
+                    }
+                  />
+                  <Route
+                    path="/reinitialisation"
+                    element={
+                      <PageLoading>
+                        <ResetPassword />
+                      </PageLoading>
+                    }
+                  />
+                  <Route
+                    path="/mentions-legales"
+                    element={
+                      <PageLoading>
+                        <LegalNotice />
+                      </PageLoading>
+                    }
+                  />
+                  <Route
+                    path="/conditions"
+                    element={
+                      <PageLoading>
+                        <Terms />
+                      </PageLoading>
+                    }
+                  />
+                  <Route
+                    path="/confidentialite"
+                    element={
+                      <PageLoading>
+                        <Privacy />
+                      </PageLoading>
+                    }
+                  />
+                  <Route
+                    path="/jeu-responsable"
+                    element={
+                      <PageLoading>
+                        <ResponsibleGaming />
+                      </PageLoading>
+                    }
+                  />
                   <Route
                     path="/recu/:id"
                     element={
                       <RequireAuth>
-                        <Receipt />
+                        <PageLoading>
+                          <Receipt />
+                        </PageLoading>
                       </RequireAuth>
                     }
                   />
@@ -100,10 +155,17 @@ export default function App() {
                       </RequireAuth>
                     }
                   >
-                    <Route index element={<Dashboard />} />
+                    <Route
+                      index
+                      element={
+                        <PageLoading>
+                          <Dashboard />
+                        </PageLoading>
+                      }
+                    />
                     {ALL_NAV_ITEMS.filter((i) => i.path !== "/").map((item) => {
                       const Page = IMPLEMENTED[item.path];
-                      const element = Page ? <Page /> : <ModulePage item={item} />;
+                      const element = <PageLoading>{Page ? <Page /> : <ModulePage item={item} />}</PageLoading>;
                       return (
                         <Route
                           key={item.path}
@@ -112,7 +174,14 @@ export default function App() {
                         />
                       );
                     })}
-                    <Route path="*" element={<NotFound />} />
+                    <Route
+                      path="*"
+                      element={
+                        <PageLoading>
+                          <NotFound />
+                        </PageLoading>
+                      }
+                    />
                   </Route>
                 </Routes>
               </Router>
