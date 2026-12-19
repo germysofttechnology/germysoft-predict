@@ -37,6 +37,13 @@ const STOPWORDS = new Set([
   "sporting",
 ]);
 
+// Variantes de noms de villes et de clubs (anglais / allemand) ramenées à une forme commune.
+// Clés et valeurs sont déjà sans accents ni majuscules.
+const TOKEN_ALIASES: Record<string, string> = {
+  munich: "munchen",
+  cologne: "koln",
+};
+
 export function normalizeTeamName(name: string): string[] {
   const base = name
     .normalize("NFD")
@@ -46,7 +53,8 @@ export function normalizeTeamName(name: string): string[] {
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
     .split(/\s+/)
-    .filter(Boolean);
+    .filter(Boolean)
+    .map((t) => TOKEN_ALIASES[t] ?? t);
   const meaningful = base.filter((t) => !STOPWORDS.has(t));
   return meaningful.length ? meaningful : base;
 }

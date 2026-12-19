@@ -381,7 +381,7 @@ async function jobOdds(db: SupabaseClient, key: string) {
       if (e2) throw new Error(e2.message);
       inserted += Number(data ?? 0);
     }
-    report[c.code] = { events: events.length, matched: events.length - unmatched.length, unmatched: unmatched.slice(0, 10) };
+    report[c.code] = { events: events.length, matched: events.length - unmatched.length, unmatched };
   }
   return { inserted, remaining, report };
 }
