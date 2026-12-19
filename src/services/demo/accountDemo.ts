@@ -66,3 +66,8 @@ export function demoAccount(role: "premium" | "admin"): Account {
     minutes_today: 64,
   };
 }
+
+/** Catalogue fictif des offres, pour la page Abonnements en démo. */
+export function demoPlans(): AccountPlan[] {
+  return (["free", "starter", "premium", "expert"] as PlanTier[]).map((t) => ({ id: t, ...PLAN_META[t], quotas: QUOTAS[t] }));
+}

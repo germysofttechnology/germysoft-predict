@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMyOrders, useMyReceipts, usePlans, usePublicSettings } from "@/hooks/useAccountQueries";
+import { demoPlans } from "@/services/demo/accountDemo";
 import { useAuth } from "@/providers/AuthProvider";
 import { type AccountPlan, isSelfExcluded, QUOTA_LABELS, type PlanQuotas, type PlanTier } from "@/services/account";
 import {
@@ -56,13 +57,15 @@ const daysLeft = (iso: string) => Math.max(0, Math.ceil((new Date(iso).getTime()
 
 export default function Subscriptions() {
   const { session, account } = useAuth();
-  const plans = usePlans();
+  const livePlans = usePlans();
   const settings = usePublicSettings();
+  const demo = session?.mode === "demo";
+  const plans = demo ? { data: demoPlans(), isLoading: false, isError: false, error: null, refetch: () => undefined } : livePlans;
   const live = session?.mode === "live";
   const userId = live ? session.user.id : undefined;
   const [checkoutPlan, setCheckoutPlan] = useState<AccountPlan | null>(null);
 
-  if (!supabase) {
+  if (!supabase && !demo) {
     return (
       <div className="space-y-5">
         <PageHeader title="Abonnements" demo={session?.mode === "demo"} />
@@ -78,8 +81,9 @@ export default function Subscriptions() {
   }
 
   const billing = settings.data?.billing;
-  const current = live ? account?.plan : undefined;
-  const sub = live ? (account?.subscription ?? null) : null;
+  const withAccount = live || demo;
+  const current = withAccount ? account?.plan : undefined;
+  const sub = withAccount ? (account?.subscription ?? null) : null;
   const excluded = live ? isSelfExcluded(account) : null;
 
   return (
@@ -92,7 +96,7 @@ export default function Subscriptions() {
 
       {live && <PaymentReturn />}
 
-      {live && current && (
+      {withAccount && current && (
         <section className="panel flex flex-wrap items-center gap-x-6 gap-y-3 p-5">
           <div className="grid size-10 place-items-center rounded-full border bg-muted">
             <ShieldCheck className="size-5 text-primary" />
@@ -116,7 +120,14 @@ export default function Subscriptions() {
         </section>
       )}
 
-      <PaymentAvailability loading={settings.isLoading} available={billing?.available ?? false} provider={billing?.provider ?? null} />
+      {demo ? (
+        <p className="flex items-start gap-2 rounded-panel border bg-muted/30 px-4 py-3 text-[13px] text-muted-foreground">
+          <CircleAlert className="mt-0.5 size-4 shrink-0" />
+          Mode démonstration : les offres et les quotas sont fictifs. Aucun paiement n'est déclenché et aucun prestataire n'est appelé.
+        </p>
+      ) : (
+        <PaymentAvailability loading={settings.isLoading} available={billing?.available ?? false} provider={billing?.provider ?? null} />
+      )}
 
       {plans.isLoading && (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -134,7 +145,8 @@ export default function Subscriptions() {
             const purchasable = p.id !== "free" && p.monthly_price_xof != null;
             const lower = Boolean(current && current.id !== "free" && p.id !== "free" && p.rank < current.rank && sub?.current_period_end);
             let disabledReason: string | null = null;
-            if (!live) disabledReason = "Compte requis pour souscrire";
+            if (demo) disabledReason = "Démo : aucun paiement";
+            else if (!live) disabledReason = "Compte requis pour souscrire";
             else if (excluded) disabledReason = "Indisponible pendant une auto-exclusion";
             else if (!billing?.available) disabledReason = "Paiement en ligne pas encore activé";
             else if (lower) disabledReason = "Disponible à l'échéance de votre offre";
@@ -184,7 +196,7 @@ export default function Subscriptions() {
         </div>
       )}
 
-      {account && live && (
+      {account && withAccount && (
         <section className="panel p-5">
           <h2 className="text-[15px] font-semibold">Consommation du jour</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
