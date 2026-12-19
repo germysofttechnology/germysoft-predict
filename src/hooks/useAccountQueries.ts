@@ -19,6 +19,19 @@ export function usePlans() {
   });
 }
 
+/** Prix par durée (mois) publiés par l'administration. Lecture publique (RLS : anon et authenticated). */
+export function usePlanPrices() {
+  return useQuery({
+    queryKey: ["plan-prices"],
+    enabled: Boolean(supabase),
+    queryFn: async () => {
+      const { data, error } = await db().from("plan_prices").select("plan_id, months, price_xof");
+      if (error) throw new Error(error.message);
+      return data as unknown as { plan_id: string; months: number; price_xof: number }[];
+    },
+  });
+}
+
 export function useCompetitions() {
   return useQuery({
     queryKey: ["competitions"],

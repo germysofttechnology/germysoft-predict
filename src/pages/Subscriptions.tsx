@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useMyOrders, useMyReceipts, usePlans, usePublicSettings } from "@/hooks/useAccountQueries";
+import { useMyOrders, useMyReceipts, usePlanPrices, usePlans, usePublicSettings } from "@/hooks/useAccountQueries";
 import { demoPlans } from "@/services/demo/accountDemo";
 import { useAuth } from "@/providers/AuthProvider";
 import { type AccountPlan, isSelfExcluded, QUOTA_LABELS, type PlanQuotas, type PlanTier } from "@/services/account";
@@ -60,6 +60,7 @@ export default function Subscriptions() {
   const livePlans = usePlans();
   const settings = usePublicSettings();
   const demo = session?.mode === "demo";
+  const planPrices = usePlanPrices();
   const plans = demo ? { data: demoPlans(), isLoading: false, isError: false, error: null, refetch: () => undefined } : livePlans;
   const live = session?.mode === "live";
   const userId = live ? session.user.id : undefined;
@@ -143,6 +144,16 @@ export default function Subscriptions() {
           {plans.data.map((p) => {
             const isCurrent = p.id === current?.id;
             const purchasable = p.id !== "free" && p.monthly_price_xof != null;
+            // Prix par durée : ligne publiée, sinon prix d'un mois × nombre de mois (même règle que le serveur).
+            const durationLines =
+              purchasable && !demo
+                ? (settings.data?.billing?.durations ?? [])
+                    .filter((m) => m > 1)
+                    .map((m) => {
+                      const row = planPrices.data?.find((r) => r.plan_id === p.id && r.months === m);
+                      return { months: m, price: row?.price_xof ?? (p.monthly_price_xof ?? 0) * m };
+                    })
+                : [];
             const lower = Boolean(current && current.id !== "free" && p.id !== "free" && p.rank < current.rank && sub?.current_period_end);
             let disabledReason: string | null = null;
             if (demo) disabledReason = "Démo : aucun paiement";
@@ -161,6 +172,15 @@ export default function Subscriptions() {
                   {p.id === "free" ? "Gratuit" : p.monthly_price_xof != null ? formatXof(p.monthly_price_xof) : "Prix à venir"}
                   {purchasable && <span className="text-sm font-normal text-muted-foreground"> / 30 jours</span>}
                 </p>
+                {durationLines.length > 0 && (
+                  <ul className="mt-2 space-y-0.5 text-[13px] text-muted-foreground">
+                    {durationLines.map((l) => (
+                      <li key={l.months} className="tabular">
+                        {l.months} mois : {formatXof(l.price)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <ul className="mt-4 space-y-2 text-sm">
                   {p.features.map((f) => (
                     <li key={f} className="flex gap-2">
