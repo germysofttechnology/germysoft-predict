@@ -94,6 +94,13 @@
     line-height: 1.5;
   }
 
+  /* Titres équilibrés : pas de ligne orpheline */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
   /* Chiffres alignés pour les cotes et probabilités */
   .tabular {
     font-variant-numeric: tabular-nums;

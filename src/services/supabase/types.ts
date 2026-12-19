@@ -786,6 +786,33 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      plan_prices: {
+        Row: {
+          months: number;
+          plan_id: Database["public"]["Enums"]["plan_tier"];
+          price_xof: number;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      promotions: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          ends_at: string;
+          id: string;
+          label: string;
+          months: number | null;
+          percent: number;
+          plan_id: Database["public"]["Enums"]["plan_tier"] | null;
+          starts_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       plans: {
         Row: {
           active: boolean;
@@ -1176,6 +1203,20 @@ export type Database = {
       admin_billing_overview: { Args: { _days?: number }; Returns: Json };
       admin_payment_refund: { Args: { _order: string; _note: string }; Returns: Json };
       admin_user_detail: { Args: { _target: string }; Returns: Json };
+      admin_set_plan_prices: { Args: { _plan: Database["public"]["Enums"]["plan_tier"]; _prices: Json }; Returns: Json };
+      admin_create_promotion: {
+        Args: {
+          _plan: Database["public"]["Enums"]["plan_tier"] | null;
+          _months: number | null;
+          _percent: number;
+          _label: string;
+          _starts: string;
+          _ends: string;
+        };
+        Returns: string;
+      };
+      admin_end_promotion: { Args: { _id: string }; Returns: undefined };
+      admin_list_promotions: { Args: Record<string, never>; Returns: Json };
     };
     Enums: {
       match_status: "scheduled" | "live" | "finished" | "postponed" | "cancelled" | "abandoned";

@@ -50,11 +50,12 @@ const EXCLUSION_DAYS = [7, 30, 90, 180, 365];
 
 export default function Profile() {
   const { session, account, refreshAccount } = useAuth();
+  const demo = session?.mode === "demo";
 
-  if (session?.mode !== "live") {
+  if (session?.mode !== "live" && !demo) {
     return (
       <div className="space-y-5">
-        <PageHeader title="Mon profil" demo={session?.mode === "demo"} />
+        <PageHeader title="Mon profil" />
         <AccountRequired feature="Le profil personnel" />
       </div>
     );
@@ -73,46 +74,55 @@ export default function Profile() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Mon profil" description="Vos informations personnelles et vos outils de jeu responsable." />
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[1.2fr_1fr] [&>*]:min-w-0">
-        <ProfileForm />
-        <div className="space-y-5">
-          <Panel>
-            <PanelHeader title="Mon compte" />
-            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 border-t px-5 py-4 text-sm">
-              <dt className="text-muted-foreground">Offre</dt>
-              <dd>
-                {account.plan.name}
-                {account.subscription?.current_period_end && account.plan.id !== "free" && (
-                  <span className="text-muted-foreground"> · jusqu'au {formatDateShort(account.subscription.current_period_end)}</span>
-                )}{" "}
-                <Link to="/abonnements" className="ml-1 text-primary underline-offset-4 hover:underline">
-                  Gérer
-                </Link>
-              </dd>
-              <dt className="text-muted-foreground">Rôle</dt>
-              <dd>{session.user.role === "admin" ? "Administrateur" : "Utilisateur"}</dd>
-              <dt className="text-muted-foreground">Membre depuis</dt>
-              <dd>{capitalize(formatDateLong(new Date(account.profile.created_at)))}</dd>
-              <dt className="text-muted-foreground">Majorité confirmée</dt>
-              <dd>{account.profile.age_confirmed_at ? "Oui" : "Non"}</dd>
-            </dl>
-            <p className="border-t px-5 py-3 text-[13px] text-muted-foreground">
-              Les prédictions passées et leur règlement se consultent dans l'
-              <Link to="/historique" className="text-primary underline-offset-4 hover:underline">
-                Historique
-              </Link>
-              ; vos paiements et reçus dans{" "}
-              <Link to="/abonnements" className="text-primary underline-offset-4 hover:underline">
-                Abonnements
-              </Link>
-              .
-            </p>
-          </Panel>
-          <ResponsibleGaming onChanged={refreshAccount} />
-          <DataRights />
+      <PageHeader title="Mon profil" demo={demo} description="Vos informations personnelles et vos outils de jeu responsable." />
+      {demo && (
+        <div className="panel p-4 text-sm text-muted-foreground">
+          Mode démonstration : profil fictif en lecture seule. Les champs sont désactivés pour ne rien modifier. Les modifications, les limites de jeu
+          et l'export ou la suppression du compte sont disponibles sur un compte réel.
         </div>
-      </div>
+      )}
+      {/* En démo, la fieldset désactive tous les contrôles : aucun appel n'est envoyé. */}
+      <fieldset disabled={demo} className="m-0 min-w-0 border-0 p-0">
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[1.2fr_1fr] [&>*]:min-w-0">
+          <ProfileForm />
+          <div className="space-y-5">
+            <Panel>
+              <PanelHeader title="Mon compte" />
+              <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 border-t px-5 py-4 text-sm">
+                <dt className="text-muted-foreground">Offre</dt>
+                <dd>
+                  {account.plan.name}
+                  {account.subscription?.current_period_end && account.plan.id !== "free" && (
+                    <span className="text-muted-foreground"> · jusqu'au {formatDateShort(account.subscription.current_period_end)}</span>
+                  )}{" "}
+                  <Link to="/abonnements" className="ml-1 text-primary underline-offset-4 hover:underline">
+                    Gérer
+                  </Link>
+                </dd>
+                <dt className="text-muted-foreground">Rôle</dt>
+                <dd>{session.user.role === "admin" ? "Administrateur" : "Utilisateur"}</dd>
+                <dt className="text-muted-foreground">Membre depuis</dt>
+                <dd>{capitalize(formatDateLong(new Date(account.profile.created_at)))}</dd>
+                <dt className="text-muted-foreground">Majorité confirmée</dt>
+                <dd>{account.profile.age_confirmed_at ? "Oui" : "Non"}</dd>
+              </dl>
+              <p className="border-t px-5 py-3 text-[13px] text-muted-foreground">
+                Les prédictions passées et leur règlement se consultent dans l'
+                <Link to="/historique" className="text-primary underline-offset-4 hover:underline">
+                  Historique
+                </Link>
+                ; vos paiements et reçus dans{" "}
+                <Link to="/abonnements" className="text-primary underline-offset-4 hover:underline">
+                  Abonnements
+                </Link>
+                .
+              </p>
+            </Panel>
+            <ResponsibleGaming onChanged={refreshAccount} />
+            <DataRights />
+          </div>
+        </div>
+      </fieldset>
     </div>
   );
 }

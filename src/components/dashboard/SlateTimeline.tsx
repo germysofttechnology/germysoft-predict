@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 
 const PX_PER_HOUR = 200;
 const CHIP_W = 158;
-const LANE_H = 72;
+const CHIP_H = 96;
+const LANE_H = 108;
 
 /**
  * Programme du jour : frise horaire où chaque match est placé à son heure
@@ -105,11 +106,11 @@ export function SlateTimeline({ insights, onSelect }: { insights: MatchInsight[]
                   type="button"
                   onClick={() => onSelect(ins)}
                   className={cn(
-                    "absolute rounded-lg border bg-panel px-3 py-2.5 text-left transition-colors hover:border-primary/60 hover:bg-panel-raised focus-visible:z-20",
+                    "absolute flex flex-col overflow-hidden rounded-lg border bg-panel px-3 py-2.5 text-left transition-colors hover:border-primary/60 hover:bg-panel-raised focus-visible:z-20",
                     done && "opacity-55 hover:opacity-100",
                     live && "border-destructive/50",
                   )}
-                  style={{ left: x + 16, top: 34 + lane * LANE_H, width: CHIP_W }}
+                  style={{ left: x + 16, top: 34 + lane * LANE_H, width: CHIP_W, height: CHIP_H }}
                   aria-label={`${ins.match.home.name} contre ${ins.match.away.name}, ${formatTime(ins.match.kickoff)}, ${ins.competition.name}`}
                 >
                   <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">

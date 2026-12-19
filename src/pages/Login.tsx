@@ -33,7 +33,7 @@ function ProbabilityRibbon() {
         {bars.map((p, i) => (
           <div
             key={i}
-            className="flex h-full w-full origin-bottom animate-in fade-in-0 flex-col gap-[2px] overflow-hidden rounded-[3px] [animation-duration:900ms] [animation-fill-mode:both]"
+            className="flex h-full w-full origin-bottom animate-bar-rise flex-col gap-[2px] overflow-hidden rounded-[3px]"
             style={{ animationDelay: `${i * 28}ms` }}
           >
             <div className="bg-outcome-home" style={{ height: `${p.home * 100}%` }} />
@@ -42,8 +42,17 @@ function ProbabilityRibbon() {
           </div>
         ))}
       </div>
-      <figcaption className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
-        <span>Chaque barre : la répartition domicile, nul, extérieur d'un match, calculée par le modèle de Poisson (matchs fictifs).</span>
+      <figcaption className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-[#8A97AD]">
+        <span className="inline-flex items-center gap-1.5">
+          <i className="size-2 rounded-full bg-outcome-home" aria-hidden /> Domicile
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <i className="size-2 rounded-full bg-outcome-draw" aria-hidden /> Nul
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <i className="size-2 rounded-full bg-outcome-away" aria-hidden /> Extérieur
+        </span>
+        <span className="basis-full text-[#66738A]">Chaque barre répartit un match fictif selon le modèle de Poisson.</span>
       </figcaption>
     </figure>
   );
@@ -127,8 +136,8 @@ export default function Login() {
       <section className="flex flex-col justify-center px-6 py-10 sm:px-12">
         <div className="mx-auto w-full max-w-[400px]">
           <Logo className="mb-10 lg:hidden" />
-          <h2 className="text-2xl font-semibold tracking-tight">Connexion</h2>
-          <p className="mt-1.5 text-sm text-muted-foreground">Accédez à vos analyses, favoris et alertes.</p>
+          <h2 className="text-[28px] font-semibold leading-tight tracking-[-0.02em]">Connexion</h2>
+          <p className="mt-2 text-[15px] text-muted-foreground">Accédez à vos analyses, favoris et alertes.</p>
 
           {!configured && (
             <div className="mt-6 flex gap-3 rounded-lg border border-warning/30 bg-warning/[0.06] p-3.5 text-[13px]">
@@ -146,7 +155,7 @@ export default function Login() {
 
           <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
             <div className="space-y-1.5">
-              <label htmlFor="email" className="text-sm font-medium">
+              <label htmlFor="email" className="text-[13px] font-medium text-foreground/90">
                 Adresse e-mail
               </label>
               <Input
@@ -161,7 +170,7 @@ export default function Login() {
             </div>
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label htmlFor="password" className="text-sm font-medium">
+                <label htmlFor="password" className="text-[13px] font-medium text-foreground/90">
                   Mot de passe
                 </label>
                 <button

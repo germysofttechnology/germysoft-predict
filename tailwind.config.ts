@@ -77,12 +77,17 @@ export default {
           from: { transform: "scaleX(0)" },
           to: { transform: "scaleX(1)" },
         },
+        "bar-rise": {
+          from: { transform: "scaleY(0)", opacity: "0" },
+          to: { transform: "scaleY(1)", opacity: "1" },
+        },
         shimmer: {
           "100%": { transform: "translateX(100%)" },
         },
       },
       animation: {
         "bar-grow": "bar-grow 700ms cubic-bezier(0.22, 1, 0.36, 1) both",
+        "bar-rise": "bar-rise 900ms cubic-bezier(0.22, 1, 0.36, 1) both",
         shimmer: "shimmer 1.6s infinite",
       },
     },

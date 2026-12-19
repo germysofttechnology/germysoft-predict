@@ -13,17 +13,20 @@ import { useAuth } from "@/providers/AuthProvider";
 import { supabase } from "@/services/supabase/client";
 import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { DEMO_COMPETITIONS, removeDemoFavorite, toggleDemoCompetition, useDemoFavorites } from "@/services/demo/favoritesDemo";
 
 const TYPE_LABELS: Record<string, string> = { team: "Équipe", competition: "Compétition", match: "Match", combination: "Combinaison" };
 
 export default function Favorites() {
   const { session, account } = useAuth();
+  const demo = session?.mode === "demo";
   const userId = session?.mode === "live" ? session.user.id : undefined;
   const favorites = useFavorites(userId);
   const competitions = useCompetitions();
+  const demoFavs = useDemoFavorites();
   const queryClient = useQueryClient();
 
-  if (session?.mode !== "live") {
+  if (session?.mode !== "live" && !demo) {
     return (
       <div className="space-y-5">
         <PageHeader title="Favoris" demo={session?.mode === "demo"} />
@@ -33,7 +36,13 @@ export default function Favorites() {
   }
 
   const max = account?.plan.quotas.favorites_max;
-  const favs = favorites.data ?? [];
+  const favs = demo ? demoFavs : (favorites.data ?? []);
+  const compList = demo ? DEMO_COMPETITIONS : (competitions.data ?? []);
+  const listLoading = !demo && favorites.isLoading;
+  const listError = !demo && favorites.isError;
+  const compLoading = !demo && competitions.isLoading;
+  const compError = !demo && competitions.isError;
+  const fetching = !demo && favorites.isFetching;
   const favCompetitionIds = new Set(favs.filter((f) => f.entity_type === "competition").map((f) => f.entity_id));
 
   const refresh = () =>
@@ -43,6 +52,13 @@ export default function Favorites() {
     ]);
 
   const add = async (entityId: string, label: string) => {
+    if (demo) {
+      if (max !== undefined && favs.length >= max) {
+        return toast.error("Limite atteinte", { description: `L'offre ${account?.plan.name} permet ${max} favoris.` });
+      }
+      toggleDemoCompetition(entityId);
+      return toast.success(`${label} ajoutée aux favoris`, { description: "Démo : la liste est réinitialisée au rechargement." });
+    }
     if (!supabase || !userId) return;
     const { error } = await supabase.from("favorites").insert({ user_id: userId, entity_type: "competition", entity_id: entityId, label });
     if (error) return toast.error("Ajout impossible", { description: error.message });
@@ -51,6 +67,7 @@ export default function Favorites() {
   };
 
   const remove = async (id: string) => {
+    if (demo) return removeDemoFavorite(id);
     if (!supabase) return;
     const { error } = await supabase.from("favorites").delete().eq("id", id);
     if (error) return toast.error("Suppression impossible", { description: error.message });
@@ -61,6 +78,7 @@ export default function Favorites() {
     <div className="space-y-5">
       <PageHeader
         title="Favoris"
+        demo={demo}
         description={
           max !== undefined ? `${favs.length} favori${favs.length > 1 ? "s" : ""} sur ${max} autorisés par l'offre ${account?.plan.name}.` : undefined
         }
@@ -68,13 +86,13 @@ export default function Favorites() {
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2 [&>*]:min-w-0">
         <Panel>
           <PanelHeader title="Mes favoris" />
-          {favorites.isLoading ? (
+          {listLoading ? (
             <div className="space-y-2 border-t p-5">
               {Array.from({ length: 3 }).map((_, i) => (
                 <Skeleton key={i} className="h-10 w-full" />
               ))}
             </div>
-          ) : favorites.isError ? (
+          ) : listError ? (
             <ErrorState error={favorites.error} onRetry={() => favorites.refetch()} className="m-5" />
           ) : favs.length ? (
             <ul className="divide-y border-t">
@@ -109,17 +127,17 @@ export default function Favorites() {
 
         <Panel>
           <PanelHeader title="Compétitions suivies" description="Touchez l'étoile pour ajouter ou retirer une compétition." />
-          {competitions.isLoading ? (
+          {compLoading ? (
             <div className="space-y-2 border-t p-5">
               {Array.from({ length: 6 }).map((_, i) => (
                 <Skeleton key={i} className="h-9 w-full" />
               ))}
             </div>
-          ) : competitions.isError ? (
+          ) : compError ? (
             <ErrorState error={competitions.error} onRetry={() => competitions.refetch()} className="m-5" />
           ) : (
             <ul className="divide-y border-t">
-              {(competitions.data ?? []).map((c) => {
+              {compList.map((c) => {
                 const fav = favs.find((f) => f.entity_type === "competition" && f.entity_id === c.id);
                 const isFav = favCompetitionIds.has(c.id);
                 return (
@@ -139,7 +157,7 @@ export default function Favorites() {
               })}
             </ul>
           )}
-          {favorites.isFetching && !favorites.isLoading && (
+          {fetching && !listLoading && (
             <p className="flex items-center gap-2 border-t px-5 py-2 text-[12px] text-muted-foreground">
               <LoaderCircle className="size-3 animate-spin" /> Mise à jour…
             </p>

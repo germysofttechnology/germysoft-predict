@@ -4,6 +4,7 @@ import { env } from "@/config/env";
 import { supabase } from "@/services/supabase/client";
 import { effectiveRole, parseAccount, type Account } from "@/services/account";
 import { safeStorage } from "@/lib/utils";
+import { demoAccount } from "@/services/demo/accountDemo";
 import type { UserRole } from "@/types/domain";
 
 export interface AppUser {
@@ -167,10 +168,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccount(null);
   }, [demoRole]);
 
+  const demoAccountData = useMemo(() => (demoRole === "premium" || demoRole === "admin" ? demoAccount(demoRole) : null), [demoRole]);
+
   const value = useMemo(
     () => ({
       session,
-      account: demoRole ? null : account,
+      account: demoRole ? demoAccountData : account,
       loading,
       passwordRecovery,
       signIn,
@@ -181,7 +184,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       enterDemo,
       signOut,
     }),
-    [session, demoRole, account, loading, passwordRecovery, signIn, signUp, requestPasswordReset, updatePassword, loadAccount, enterDemo, signOut],
+    [
+      session,
+      demoRole,
+      demoAccountData,
+      account,
+      loading,
+      passwordRecovery,
+      signIn,
+      signUp,
+      requestPasswordReset,
+      updatePassword,
+      loadAccount,
+      enterDemo,
+      signOut,
+    ],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

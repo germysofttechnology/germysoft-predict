@@ -1199,6 +1199,67 @@ ok("maintenance : commande non payée expirée", mt.orders_expired >= 1 && (awai
 ok("maintenance : état de la dernière exécution enregistré", await q("select value from public.app_settings where key='billing_state'").then((r) => r.rows[0].value.reminded === 0 && Boolean(r.rows[0].value.at)));
 }
 
+console.log("\nPrix par durée et promotions");
+{
+const PW1 = (await q(`insert into auth.users (email, raw_user_meta_data) values ('w1@price.ci', '{"full_name":"Wilfried","age_confirmed":"true","terms_accepted":"true"}') returning id`)).rows[0].id;
+const PADM = (await q(`insert into auth.users (email, raw_user_meta_data) values ('padmin@price.ci', '{"full_name":"Admin prix","age_confirmed":"true","terms_accepted":"true"}') returning id`)).rows[0].id;
+await q("insert into public.user_roles (user_id, role) values ($1, 'admin')", [PADM]);
+const quoteAs = (uid, plan, months) => as(uid, async () => (await q("select public.payment_quote($1, $2) r", [plan, months])).rows[0].r);
+const iso = (ms) => new Date(Date.now() + ms).toISOString();
+const HOUR = 3600e3;
+const DAY = 86400e3;
+
+await as(PW1, async () => await expectError("prix par durée : non-administrateur refusé", () => q(`select public.admin_set_plan_prices('expert', '{"12": 500000}')`), "administrateurs"));
+await as(PADM, async () => {
+  await expectError("durée hors plage refusée", () => q(`select public.admin_set_plan_prices('expert', '{"30": 500000}')`), "Durée invalide");
+  await expectError("prix non multiple de 5 refusé", () => q(`select public.admin_set_plan_prices('expert', '{"12": 500001}')`), "multiple de 5");
+  await expectError("prix inférieur à 100 FCFA refusé", () => q(`select public.admin_set_plan_prices('expert', '{"3": 50}')`), "au moins 100");
+  await expectError("prix non entier refusé", () => q(`select public.admin_set_plan_prices('expert', '{"3": 130000.5}')`), "entier");
+  await expectError("offre Free refusée", () => q(`select public.admin_set_plan_prices('free', '{"1": 100}')`), "reste gratuite");
+  const set = (await q(`select public.admin_set_plan_prices('expert', '{"3": 130000, "12": 500000}') r`)).rows[0].r;
+  ok("prix 3 et 12 mois enregistrés pour Expert", set.length === 2 && set[1].price_xof === 500000, JSON.stringify(set));
+  ok("saisie par durée journalisée", (await q("select count(*)::int n from public.audit_logs where action='plan.prices'")).rows[0].n >= 1);
+  await expectError("promotion : remise nulle refusée", () => q(`select public.admin_create_promotion('expert', null, 0, 'Test', $1, $2)`, [iso(-HOUR), iso(DAY)]), "entre 1 et 90");
+  await expectError("promotion : remise supérieure à 90 % refusée", () => q(`select public.admin_create_promotion('expert', null, 95, 'Test', $1, $2)`, [iso(-HOUR), iso(DAY)]), "entre 1 et 90");
+  await expectError("promotion : période inversée refusée", () => q(`select public.admin_create_promotion('expert', null, 10, 'Test', $1, $2)`, [iso(DAY), iso(-HOUR)]), "Période invalide");
+  await expectError("promotion : fin déjà passée refusée", () => q(`select public.admin_create_promotion('expert', null, 10, 'Test', $1, $2)`, [iso(-2 * DAY), iso(-DAY)]), "futur");
+  await expectError("promotion : libellé vide refusé", () => q(`select public.admin_create_promotion('expert', null, 10, '  ', $1, $2)`, [iso(-HOUR), iso(DAY)]), "Libellé");
+  await expectError("promotion : durée hors plage refusée", () => q(`select public.admin_create_promotion('expert', 30, 10, 'Test', $1, $2)`, [iso(-HOUR), iso(DAY)]), "Durée de la promotion");
+});
+const PROMO_ALL = await as(PADM, async () => (await q(`select public.admin_create_promotion('expert', null, 20, 'Offre de lancement', $1, $2) r`, [iso(-HOUR), iso(DAY)])).rows[0].r);
+const PROMO_3 = await as(PADM, async () => (await q(`select public.admin_create_promotion('expert', 3, 50, 'Trois mois', $1, $2) r`, [iso(-HOUR), iso(DAY)])).rows[0].r);
+const listed = await as(PADM, async () => (await q("select public.admin_list_promotions() r")).rows[0].r);
+ok("administrateur : liste des promotions", listed.length >= 2 && listed.some((p) => p.id === PROMO_3 && p.months === 3));
+
+const qe = await quoteAs(PW1, "expert", 12);
+ok("devis 12 mois : prix saisi, sans remise", qe.ok === true && qe.amount_xof === 400000 && qe.base_amount_xof === 500000 && qe.discount_xof === 100000 && qe.unit_price_xof === 33333, JSON.stringify(qe));
+ok("devis 1 mois sans prix : achat bloqué", (await quoteAs(PW1, "expert", 1)).reason === "price");
+const q3 = await quoteAs(PW1, "expert", 3);
+ok("remise de 50 % limitée à 3 mois : la meilleure remise s'applique", q3.amount_xof === 65000 && q3.promo_percent === 50 && q3.promo_label === "Trois mois", JSON.stringify(q3));
+ok("promotion de 3 mois sans effet sur 12 mois", (await quoteAs(PW1, "expert", 12)).promo_percent === 20);
+ok("arrondi : multiple de 5 inférieur, 100 FCFA au minimum", (await q("select private.discounted(1005, 10) a, private.discounted(150, 90) b")).rows[0].a === 900
+  && (await q("select private.discounted(1005, 10) a, private.discounted(150, 90) b")).rows[0].b === 100);
+
+await as(PADM, async () => await q("select public.admin_end_promotion($1)", [PROMO_3]));
+const q3b = await quoteAs(PW1, "expert", 3);
+ok("promotion arrêtée : la remise restante s'applique", q3b.amount_xof === 104000 && q3b.promo_percent === 20, JSON.stringify(q3b));
+const FUTURE = await as(PADM, async () => (await q(`select public.admin_create_promotion('expert', null, 5, 'À venir', $1, $2) r`, [iso(DAY), iso(2 * DAY)])).rows[0].r);
+await as(PADM, async () => await q("select public.admin_end_promotion($1)", [FUTURE]));
+ok("promotion à venir supprimée", (await q("select count(*)::int n from public.promotions where id=$1", [FUTURE])).rows[0].n === 0);
+ok("promotion en cours arrêtée : toujours présente, datée à maintenant", (await q("select count(*)::int n from public.promotions where id=$1 and ends_at <= now()", [PROMO_3])).rows[0].n === 1);
+
+await as(PW1, async () => {
+  ok("utilisateur : grille des prix lisible", (await q("select count(*)::int n from public.plan_prices where plan_id='expert'")).rows[0].n === 2);
+  ok("utilisateur : promotions non lisibles", (await q("select count(*)::int n from public.promotions")).rows[0].n === 0);
+  ok("utilisateur : liste des promotions vide", (await q("select public.admin_list_promotions() r")).rows[0].r.length === 0);
+  await expectError("utilisateur : écriture directe des prix interdite", () => q("insert into public.plan_prices (plan_id, months, price_xof) values ('expert', 1, 1000)"), "permission denied");
+});
+ok("compatibilité : offre sans prix par durée = prix mensuel × durée", (await quoteAs(PW1, "starter", 3)).amount_xof === 6000);
+
+await as(PADM, async () => await q("select public.admin_set_plan_prices('expert', '{}')"));
+ok("prix retirés : sans prix d'un mois, la durée affiche « Prix à venir »", (await quoteAs(PW1, "expert", 3)).reason === "price");
+}
+
 console.log("\nSecret des tâches planifiées");
 const secret = (await q("select value from private.app_secrets where name='cron_secret'")).rows[0].value;
 ok("secret généré (64 caractères hexadécimaux)", /^[0-9a-f]{64}$/.test(secret));

@@ -1,5 +1,5 @@
-import { Copy, LoaderCircle, PlugZap, RefreshCw, Save, Undo2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Copy, LoaderCircle, PlugZap, Plus, RefreshCw, Save, Undo2 } from "lucide-react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Panel, PanelHeader } from "@/components/common/Panel";
@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { env } from "@/config/env";
 import { QUOTA_LABELS, type AccountPlan, type PlanQuotas, type PlanTier } from "@/services/account";
 import {
+  applyDiscount,
   BillingError,
   formatXof,
   ORDER_STATUS_LABELS,
@@ -61,6 +62,8 @@ const QUOTA_KEYS: (keyof PlanQuotas)[] = [
   "favorites_max",
 ];
 const DURATION_CHOICES = [1, 3, 6, 12];
+const DEFAULT_DURATIONS = [1, 3, 12];
+const DAY_MS = 24 * 60 * 60 * 1000;
 const STATUS_VARIANT: Record<OrderStatus, "neutral" | "primary" | "success" | "warning" | "danger"> = {
   created: "neutral",
   pending: "warning",
@@ -140,7 +143,7 @@ export function BillingAdmin() {
       </Panel>
 
       {o && <ProvidersPanel overview={o} onChanged={refresh} />}
-      <PlansPanel />
+      <PlansPanel durations={o?.settings.durations ?? DEFAULT_DURATIONS} />
       <OrdersPanel onChanged={refresh} />
     </div>
   );
@@ -308,7 +311,34 @@ function ProvidersPanel({ overview, onChanged }: { overview: Overview; onChanged
   );
 }
 
-function PlansPanel() {
+type PlanRow = AccountPlan & { active: boolean };
+interface PriceRow {
+  plan_id: PlanTier;
+  months: number;
+  price_xof: number;
+}
+export interface PromotionRow {
+  id: string;
+  plan_id: PlanTier | null;
+  months: number | null;
+  percent: number;
+  label: string;
+  starts_at: string;
+  ends_at: string;
+}
+
+function usePromotionsQuery() {
+  return useQuery({
+    queryKey: ["admin", "promotions"],
+    queryFn: async () => {
+      const { data, error } = await db().rpc("admin_list_promotions");
+      if (error) throw new Error(error.message);
+      return (data ?? []) as unknown as PromotionRow[];
+    },
+  });
+}
+
+function PlansPanel({ durations }: { durations: number[] }) {
   const plans = useQuery({
     queryKey: ["admin", "plans"],
     queryFn: async () => {
@@ -317,30 +347,200 @@ function PlansPanel() {
         .select("id, name, rank, description, monthly_price_xof, quotas, features, active")
         .order("rank");
       if (error) throw new Error(error.message);
-      return data as unknown as (AccountPlan & { active: boolean })[];
+      return data as unknown as PlanRow[];
     },
   });
+  const prices = useQuery({
+    queryKey: ["admin", "plan_prices"],
+    queryFn: async () => {
+      const { data, error } = await db().from("plan_prices").select("plan_id, months, price_xof").order("months");
+      if (error) throw new Error(error.message);
+      return (data ?? []) as PriceRow[];
+    },
+  });
+  const promotions = usePromotionsQuery();
+  const failed = plans.isError || prices.isError;
+  const refetchAll = () => {
+    void plans.refetch();
+    void prices.refetch();
+  };
+
+  return (
+    <>
+      <Panel>
+        <PanelHeader
+          title="Offres et prix"
+          description="Saisissez le prix de chaque durée en FCFA (au moins 100, multiple de 5). Une durée laissée vide vaut le prix d'un mois × le nombre de mois. Sans prix d'un mois, la durée affiche « Prix à venir » et bloque l'achat."
+        />
+        {(plans.isLoading || prices.isLoading) && <Skeleton className="m-5 h-40" />}
+        {failed && <ErrorState error={plans.error ?? prices.error} onRetry={refetchAll} className="m-5" />}
+        {plans.data && prices.data && (
+          <div className="grid gap-4 border-t p-5 lg:grid-cols-2">
+            {plans.data.map((p) => {
+              const own = prices.data.filter((x) => x.plan_id === p.id);
+              const key = `${p.id}:${p.active}:${p.monthly_price_xof}:${own.map((x) => `${x.months}=${x.price_xof}`).join(",")}`;
+              return <PlanEditor key={key} plan={p} durations={durations} prices={own} promotions={promotions.data ?? []} onSaved={refetchAll} />;
+            })}
+          </div>
+        )}
+      </Panel>
+      <PromotionsPanel plans={plans.data ?? []} durations={durations} />
+    </>
+  );
+}
+
+function toLocalInput(d: Date) {
+  const z = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`;
+}
+
+function promoStatus(p: PromotionRow, now: number) {
+  if (Date.parse(p.ends_at) <= now) return { label: "Terminée", variant: "neutral" as const };
+  if (Date.parse(p.starts_at) > now) return { label: "À venir", variant: "warning" as const };
+  return { label: "En cours", variant: "success" as const };
+}
+
+function PromotionsPanel({ plans, durations }: { plans: PlanRow[]; durations: number[] }) {
+  const promotions = usePromotionsQuery();
+  const [plan, setPlan] = useState("");
+  const [months, setMonths] = useState("");
+  const [percent, setPercent] = useState("10");
+  const [label, setLabel] = useState("");
+  const [startsAt, setStartsAt] = useState(() => toLocalInput(new Date()));
+  const [endsAt, setEndsAt] = useState(() => toLocalInput(new Date(Date.now() + 7 * DAY_MS)));
+  const [busy, setBusy] = useState(false);
+  const now = Date.now();
+  const planName = (id: string | null) => (id ? (plans.find((p) => p.id === id)?.name ?? id) : "Toutes les offres");
+
+  const create = async () => {
+    if (!startsAt || !endsAt) return void toast.error("Indiquez le début et la fin de la promotion.");
+    setBusy(true);
+    const { error } = await db().rpc("admin_create_promotion", {
+      _plan: (plan || null) as PlanTier | null,
+      _months: months ? Number(months) : null,
+      _percent: Number(percent),
+      _label: label.trim(),
+      _starts: new Date(startsAt).toISOString(),
+      _ends: new Date(endsAt).toISOString(),
+    });
+    setBusy(false);
+    if (error) return void toast.error("Promotion non créée", { description: error.message });
+    toast.success("Promotion créée", { description: "Le serveur applique la remise à chaque nouvelle commande de la période." });
+    setLabel("");
+    void promotions.refetch();
+  };
+
+  const end = async (id: string) => {
+    const { error } = await db().rpc("admin_end_promotion", { _id: id });
+    if (error) return void toast.error("Impossible d'arrêter la promotion", { description: error.message });
+    toast.success("Promotion arrêtée");
+    void promotions.refetch();
+  };
+
+  const list = promotions.data ?? [];
+
   return (
     <Panel>
       <PanelHeader
-        title="Offres"
-        description="Prix en FCFA pour 30 jours (au moins 100, multiple de 5). Un prix vide affiche « Prix à venir » et bloque l'achat."
+        title="Promotions"
+        description="Une remise en pourcentage sur une offre et/ou une durée, pendant une période. La meilleure remise active s'applique ; les commandes déjà payées ne changent jamais."
       />
-      {plans.isLoading && <Skeleton className="m-5 h-40" />}
-      {plans.isError && <ErrorState error={plans.error} onRetry={() => plans.refetch()} className="m-5" />}
-      {plans.data && (
-        <div className="grid gap-4 border-t p-5 lg:grid-cols-2">
-          {plans.data.map((p) => (
-            <PlanEditor key={p.id} plan={p} onSaved={() => plans.refetch()} />
-          ))}
-        </div>
+      <div className="grid gap-3 border-t p-5 sm:grid-cols-2 xl:grid-cols-3">
+        <label className="space-y-1 text-[13px]">
+          <span className="text-muted-foreground">Offre</span>
+          <Select value={plan} onChange={(e) => setPlan(e.target.value)} className="h-10 w-full">
+            <option value="">Toutes les offres</option>
+            {plans
+              .filter((p) => p.id !== "free")
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+          </Select>
+        </label>
+        <label className="space-y-1 text-[13px]">
+          <span className="text-muted-foreground">Durée</span>
+          <Select value={months} onChange={(e) => setMonths(e.target.value)} className="h-10 w-full">
+            <option value="">Toutes les durées</option>
+            {durations.map((d) => (
+              <option key={d} value={d}>
+                {d} mois
+              </option>
+            ))}
+          </Select>
+        </label>
+        <label className="space-y-1 text-[13px]">
+          <span className="text-muted-foreground">Remise (%)</span>
+          <Input type="number" min={1} max={90} step={1} value={percent} onChange={(e) => setPercent(e.target.value)} />
+        </label>
+        <label className="space-y-1 text-[13px] sm:col-span-2 xl:col-span-1">
+          <span className="text-muted-foreground">Libellé affiché au client</span>
+          <Input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder="Ex. Offre de lancement" />
+        </label>
+        <label className="space-y-1 text-[13px]">
+          <span className="text-muted-foreground">Début</span>
+          <Input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+        </label>
+        <label className="space-y-1 text-[13px]">
+          <span className="text-muted-foreground">Fin</span>
+          <Input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
+        </label>
+      </div>
+      <div className="flex justify-end border-t px-5 py-3">
+        <Button onClick={create} disabled={busy || label.trim() === "" || !(Number(percent) >= 1 && Number(percent) <= 90)}>
+          {busy ? <LoaderCircle className="animate-spin" /> : <Plus />} Créer la promotion
+        </Button>
+      </div>
+      {promotions.isError && <ErrorState error={promotions.error} onRetry={() => promotions.refetch()} className="m-5" />}
+      {list.length === 0 && !promotions.isLoading && <p className="border-t px-5 py-6 text-sm text-muted-foreground">Aucune promotion.</p>}
+      {list.length > 0 && (
+        <ul className="divide-y border-t">
+          {list.map((p) => {
+            const status = promoStatus(p, now);
+            return (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-[13px]">
+                <div className="min-w-0">
+                  <p className="font-medium">
+                    {p.label} · −{p.percent} %
+                  </p>
+                  <p className="text-muted-foreground">
+                    {planName(p.plan_id)} · {p.months ? `${p.months} mois` : "toutes durées"} · {formatDateTime(p.starts_at)} →{" "}
+                    {formatDateTime(p.ends_at)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Badge variant={status.variant}>{status.label}</Badge>
+                  {status.label !== "Terminée" && (
+                    <Button variant="ghost" size="sm" onClick={() => end(p.id)}>
+                      {status.label === "À venir" ? "Supprimer" : "Arrêter"}
+                    </Button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </Panel>
   );
 }
 
-function PlanEditor({ plan, onSaved }: { plan: AccountPlan & { active: boolean }; onSaved: () => void }) {
-  const [price, setPrice] = useState(plan.monthly_price_xof != null ? String(plan.monthly_price_xof) : "");
+function PlanEditor({
+  plan,
+  durations,
+  prices,
+  promotions,
+  onSaved,
+}: {
+  plan: PlanRow;
+  durations: number[];
+  prices: PriceRow[];
+  promotions: PromotionRow[];
+  onSaved: () => void;
+}) {
+  // Saisie par durée : vide = prix d'un mois × nombre de mois (ou « Prix à venir » sans prix d'un mois)
+  const [amounts, setAmounts] = useState<Record<number, string>>(() => Object.fromEntries(prices.map((p) => [p.months, String(p.price_xof)])));
   const [active, setActive] = useState(plan.active);
   const [description, setDescription] = useState(plan.description);
   const [features, setFeatures] = useState(plan.features.join("\n"));
@@ -348,28 +548,66 @@ function PlanEditor({ plan, onSaved }: { plan: AccountPlan & { active: boolean }
   const [saving, setSaving] = useState(false);
   const isFree = plan.id === "free";
 
-  useEffect(() => {
-    setPrice(plan.monthly_price_xof != null ? String(plan.monthly_price_xof) : "");
-    setActive(plan.active);
-  }, [plan.monthly_price_xof, plan.active]);
+  // Montant de base pour une durée : la saisie en cours, sinon le prix d'un mois × la durée
+  const baseFor = (d: number): number | null => {
+    const typed = (amounts[d] ?? "").trim();
+    if (typed !== "") {
+      const n = Number(typed);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    }
+    return plan.monthly_price_xof != null ? plan.monthly_price_xof * d : null;
+  };
+
+  const bestPromotion = (d: number): PromotionRow | undefined => {
+    const now = Date.now();
+    return promotions
+      .filter(
+        (pr) =>
+          (pr.plan_id === null || pr.plan_id === plan.id) &&
+          (pr.months === null || pr.months === d) &&
+          Date.parse(pr.starts_at) <= now &&
+          Date.parse(pr.ends_at) > now,
+      )
+      .sort((a, b) => b.percent - a.percent)[0];
+  };
 
   const save = async () => {
-    const patch: Record<string, unknown> = {
-      active,
-      description: description.trim(),
-      features: features
-        .split("\n")
-        .map((f) => f.trim())
-        .filter(Boolean),
-      quotas: Object.fromEntries(QUOTA_KEYS.map((k) => [k, Number(quotas[k])])),
-    };
-    if (!isFree) patch.monthly_price_xof = price.trim() === "" ? null : Number(price);
     setSaving(true);
-    const { error } = await db().rpc("admin_update_plan", { _plan: plan.id as PlanTier, _patch: patch as unknown as Json });
-    setSaving(false);
-    if (error) return void toast.error(`Offre ${plan.name} : enregistrement impossible`, { description: error.message });
-    toast.success(`Offre ${plan.name} enregistrée`);
-    onSaved();
+    try {
+      if (!isFree) {
+        const all = [...new Set([...durations, ...prices.map((p) => p.months)])].sort((a, b) => a - b);
+        const payload: Record<string, number> = {};
+        for (const d of all) {
+          const raw = (amounts[d] ?? "").trim();
+          if (raw === "") continue;
+          const n = Number(raw);
+          if (!Number.isInteger(n) || n < 100 || n % 5 !== 0) {
+            return void toast.error(`Offre ${plan.name} : le prix de ${d} mois doit être un nombre entier, au moins 100 FCFA et multiple de 5.`);
+          }
+          payload[String(d)] = n;
+        }
+        const { error: priceError } = await db().rpc("admin_set_plan_prices", {
+          _plan: plan.id as PlanTier,
+          _prices: payload as unknown as Json,
+        });
+        if (priceError) return void toast.error(`Offre ${plan.name} : prix non enregistrés`, { description: priceError.message });
+      }
+      const patch: Record<string, unknown> = {
+        active,
+        description: description.trim(),
+        features: features
+          .split("\n")
+          .map((f) => f.trim())
+          .filter(Boolean),
+        quotas: Object.fromEntries(QUOTA_KEYS.map((k) => [k, Number(quotas[k])])),
+      };
+      const { error } = await db().rpc("admin_update_plan", { _plan: plan.id as PlanTier, _patch: patch as unknown as Json });
+      if (error) return void toast.error(`Offre ${plan.name} : enregistrement impossible`, { description: error.message });
+      toast.success(`Offre ${plan.name} enregistrée`);
+      onSaved();
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -388,18 +626,33 @@ function PlanEditor({ plan, onSaved }: { plan: AccountPlan & { active: boolean }
         </label>
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="space-y-1 text-[13px]">
-          <span className="text-muted-foreground">Prix (FCFA / 30 jours)</span>
-          <Input
-            type="number"
-            min={100}
-            step={5}
-            value={isFree ? "0" : price}
-            disabled={isFree}
-            onChange={(e) => setPrice(e.target.value)}
-            placeholder="Prix à venir"
-          />
-        </label>
+        {isFree && <p className="text-[13px] text-muted-foreground sm:col-span-2">L'offre Free reste gratuite.</p>}
+        {!isFree &&
+          durations.map((d) => {
+            const base = baseFor(d);
+            const promo = base != null ? bestPromotion(d) : undefined;
+            const finalAmount = promo && base != null ? applyDiscount(base, promo.percent) : null;
+            return (
+              <label key={d} className="space-y-1 text-[13px]">
+                <span className="text-muted-foreground">{d} mois (FCFA)</span>
+                <Input
+                  type="number"
+                  min={100}
+                  step={5}
+                  value={amounts[d] ?? ""}
+                  placeholder={base != null ? String(base) : "Prix à venir"}
+                  onChange={(e) => setAmounts((cur) => ({ ...cur, [d]: e.target.value }))}
+                />
+                <span className="block text-[12px] text-muted-foreground">
+                  {base == null
+                    ? "Prix à venir : l'achat est bloqué"
+                    : finalAmount != null && promo
+                      ? `Avec « ${promo.label} » (−${promo.percent} %) : ${formatXof(finalAmount)}`
+                      : `Montant payé : ${formatXof(base)}`}
+                </span>
+              </label>
+            );
+          })}
         <label className="space-y-1 text-[13px] sm:col-span-2">
           <span className="text-muted-foreground">Description</span>
           <Input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} />

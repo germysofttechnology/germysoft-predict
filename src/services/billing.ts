@@ -191,3 +191,9 @@ export function formatXof(amount: number | null | undefined): string {
   if (amount == null) return "—";
   return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(amount)} FCFA`;
 }
+
+// Même règle que private.discounted() côté serveur : multiple de 5 inférieur, 100 FCFA minimum.
+// Sert uniquement à l'aperçu dans l'administration ; le serveur reste la référence.
+export function applyDiscount(base: number, percent: number): number {
+  return Math.max(100, Math.floor((base * (100 - percent)) / 100 / 5) * 5);
+}
