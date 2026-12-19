@@ -32,6 +32,27 @@ export function usePlanPrices() {
   });
 }
 
+export interface PublicPromotion {
+  plan_id: string;
+  months: number | null;
+  percent: number;
+  label: string;
+  ends_at: string;
+}
+
+/** Promotions en cours (fonction publique : aucun identifiant ni auteur exposé). */
+export function usePublicPromotions() {
+  return useQuery({
+    queryKey: ["public-promotions"],
+    enabled: Boolean(supabase),
+    queryFn: async () => {
+      const { data, error } = await db().rpc("get_public_promotions");
+      if (error) throw new Error(error.message);
+      return (data ?? []) as unknown as PublicPromotion[];
+    },
+  });
+}
+
 export function useCompetitions() {
   return useQuery({
     queryKey: ["competitions"],

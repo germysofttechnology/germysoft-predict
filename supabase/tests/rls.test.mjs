@@ -1248,6 +1248,16 @@ await as(PADM, async () => await q("select public.admin_end_promotion($1)", [FUT
 ok("promotion à venir supprimée", (await q("select count(*)::int n from public.promotions where id=$1", [FUTURE])).rows[0].n === 0);
 ok("promotion en cours arrêtée : toujours présente, datée à maintenant", (await q("select count(*)::int n from public.promotions where id=$1 and ends_at <= now()", [PROMO_3])).rows[0].n === 1);
 
+// Promotions publiques : fonction en lecture seule, sans identifiant ni auteur, promotions en cours uniquement
+await as(null, async () => {
+  const pubPromos = (await q("select public.get_public_promotions() r")).rows[0].r;
+  ok("visiteur : promotion en cours visible", pubPromos.some((p) => p.plan_id === "expert" && p.percent === 20 && p.months === null));
+  ok("visiteur : promotion arrêtée absente", !pubPromos.some((p) => p.months === 3));
+  ok("visiteur : promotion à venir absente", !pubPromos.some((p) => p.label === "À venir"));
+  ok("visiteur : aucun identifiant ni auteur exposé", pubPromos.every((p) => !("id" in p) && !("created_by" in p)));
+  await expectError("visiteur : table des promotions interdite", () => q("select count(*) from public.promotions"), "permission denied");
+});
+
 await as(PW1, async () => {
   ok("utilisateur : grille des prix lisible", (await q("select count(*)::int n from public.plan_prices where plan_id='expert'")).rows[0].n === 2);
   ok("utilisateur : promotions non lisibles", (await q("select count(*)::int n from public.promotions")).rows[0].n === 0);

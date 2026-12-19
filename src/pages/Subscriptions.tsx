@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useMyOrders, useMyReceipts, usePlanPrices, usePlans, usePublicSettings } from "@/hooks/useAccountQueries";
+import { useMyOrders, useMyReceipts, usePlanPrices, usePlans, usePublicPromotions, usePublicSettings } from "@/hooks/useAccountQueries";
 import { demoPlans } from "@/services/demo/accountDemo";
 import { useAuth } from "@/providers/AuthProvider";
 import { type AccountPlan, isSelfExcluded, QUOTA_LABELS, type PlanQuotas, type PlanTier } from "@/services/account";
@@ -61,6 +61,7 @@ export default function Subscriptions() {
   const settings = usePublicSettings();
   const demo = session?.mode === "demo";
   const planPrices = usePlanPrices();
+  const publicPromos = usePublicPromotions();
   const plans = demo ? { data: demoPlans(), isLoading: false, isError: false, error: null, refetch: () => undefined } : livePlans;
   const live = session?.mode === "live";
   const userId = live ? session.user.id : undefined;
@@ -154,6 +155,8 @@ export default function Subscriptions() {
                       return { months: m, price: row?.price_xof ?? (p.monthly_price_xof ?? 0) * m };
                     })
                 : [];
+            // Promotions en cours pour cette offre (réelles uniquement ; la remise est appliquée au paiement, jamais affichée en montant)
+            const planPromos = !demo && purchasable ? (publicPromos.data ?? []).filter((o) => o.plan_id === p.id) : [];
             const lower = Boolean(current && current.id !== "free" && p.id !== "free" && p.rank < current.rank && sub?.current_period_end);
             let disabledReason: string | null = null;
             if (demo) disabledReason = "Démo : aucun paiement";
@@ -177,6 +180,16 @@ export default function Subscriptions() {
                     {durationLines.map((l) => (
                       <li key={l.months} className="tabular">
                         {l.months} mois : {formatXof(l.price)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {planPromos.length > 0 && (
+                  <ul className="mt-3 space-y-1 rounded-md bg-success/10 px-3 py-2 text-[13px] text-success">
+                    {planPromos.map((o, i) => (
+                      <li key={`${o.label}-${i}`}>
+                        {o.label} : −{o.percent} % {o.months ? `sur ${o.months} mois` : "sur toutes les durées"}, jusqu'au{" "}
+                        {formatDateShort(o.ends_at)}
                       </li>
                     ))}
                   </ul>
