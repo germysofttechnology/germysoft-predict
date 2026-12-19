@@ -150,7 +150,9 @@ export function SlateTimeline({ insights, onSelect }: { insights: MatchInsight[]
                         <p className="mt-1 text-[10px] text-muted-foreground">Marché sans marge</p>
                       </div>
                     ) : (
-                      <p className="text-[10px] text-muted-foreground">{ins.statsNote ? "Probabilités à venir" : "Données insuffisantes"}</p>
+                      <p className="text-[10px] text-muted-foreground">
+                        {ins.statsNote ? "Probabilités en attente de données" : "Données insuffisantes"}
+                      </p>
                     )}
                   </div>
                 </button>

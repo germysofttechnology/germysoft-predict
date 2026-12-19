@@ -242,7 +242,8 @@ function ScoreSep({ insight }: { insight: MatchInsight }) {
 /** Probabilités du modèle ; à défaut, probabilités implicites du marché clairement étiquetées. */
 function ProbCell({ insight: i, labels = false }: { insight: MatchInsight; labels?: boolean }) {
   const p = i.stats?.probabilities ?? i.marketProbabilities;
-  if (!p) return <span className="text-xs text-muted-foreground">{i.statsNote ? "Probabilités à venir (phase 4)" : "Données insuffisantes"}</span>;
+  if (!p)
+    return <span className="text-xs text-muted-foreground">{i.statsNote ? "Probabilités en attente de données" : "Données insuffisantes"}</span>;
   const isMarket = !i.stats;
   return (
     <div title={isMarket ? "Probabilités implicites du marché, marge du bookmaker retirée" : "Estimation du modèle statistique"}>
