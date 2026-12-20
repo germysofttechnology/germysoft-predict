@@ -8,7 +8,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-5 py-10">
       <div className="w-full max-w-[440px]">
-        <Link to="/connexion" aria-label="Retour à la connexion">
+        <Link to="/connexion">
           <Logo />
         </Link>
         <div className="panel mt-8 p-6 sm:p-8">
