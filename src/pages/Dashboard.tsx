@@ -6,7 +6,6 @@ import { useDataSource } from "@/providers/DataSourceProvider";
 import { useAuth } from "@/providers/AuthProvider";
 import { isSetupRequired } from "@/services/data/DataSource";
 import type { MatchInsight } from "@/types/domain";
-import { SlateTimeline } from "@/components/dashboard/SlateTimeline";
 import { KpiStrip } from "@/components/dashboard/KpiStrip";
 import { MatchesTable } from "@/components/dashboard/MatchesTable";
 import { AiActivityPanel } from "@/components/dashboard/AiActivityPanel";
@@ -76,7 +75,6 @@ export default function Dashboard() {
 
       {data && (
         <>
-          <SlateTimeline insights={data.insights} onSelect={setSelected} />
           <KpiStrip summary={data.summary} />
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-3 [&>*]:min-w-0">
