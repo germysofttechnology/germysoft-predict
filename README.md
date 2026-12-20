@@ -8,23 +8,33 @@ Plateforme d'intelligence artificielle et de prédiction sportive éditée par *
 
 ## État du projet
 
-| Phase | Contenu | État |
-| ----- | ------- | ---- |
-| 1 | Identité graphique, navigation, page de connexion, Dashboard | ✅ Livrée |
-| 2 | Supabase : authentification, rôles, offres et quotas, schéma, RLS, jeu responsable | ✅ Livrée |
-| 3 | Fournisseurs de données sportives (API-Football, Sportmonks, football-data.org, The Odds API), synchronisation planifiée | ✅ Livrée |
-| 4 | Moteur statistique : Poisson bayésien, Dixon-Coles, Elo, régression logistique, gradient boosting, validation hors échantillon, calibration, Monte-Carlo | ✅ Livrée |
-| 5 | GermySoft AI Orchestrator : OpenAI, Claude et DeepSeek en parallèle, sortie JSON stricte validée, tolérance aux pannes, quotas, journal des appels | ✅ Livrée |
-| 6 | Consensus : moyenne pondérée par la performance mesurée (appariée au moteur, rétrécie vers des poids égaux), médiane, écart, désaccord, divergences expliquées, prédictions de consensus immuables | ✅ Livrée |
-| 7 | Générateur de combinaisons (exhaustif ou optimisé, 2 à 8 sélections, corrélations exactes d'une même rencontre) et simulateur Monte-Carlo (10 000 à 100 000 tirages, scénarios hypothétiques) | ✅ Livrée |
-| 8 | Value Bets (moteur contre cotes sans marge, avertissements, première détection figée), matchs en direct (synchronisation économe en quota, estimation indicative), notifications (application, temps réel, e-mail) | ✅ Livrée |
-| 9 | Historique (règlement automatique sur le score du temps réglementaire, cote de clôture), autopsie factuelle, Performance Lab (Brier, log loss, calibration, intervalles de confiance, ROI et CLV des value bets, backtests) | ✅ Livrée |
-| 10 | Administration complète (utilisateurs et suspensions, offres et prix, paiements, paramètres légaux, journal paginé), monétisation (CinetPay ou Paystack, prépayé, reçus), jeu responsable renforcé (temps compté par le serveur, délai de réflexion, pause), pages légales, export et suppression du compte | ✅ Livrée |
-| 11 | Tests et optimisation | ⏭️ Suivante |
+| Phase | Contenu                                                                                                                                                                                                                                                                                                     | État        |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 1     | Identité graphique, navigation, page de connexion, Dashboard                                                                                                                                                                                                                                                | ✅ Livrée   |
+| 2     | Supabase : authentification, rôles, offres et quotas, schéma, RLS, jeu responsable                                                                                                                                                                                                                          | ✅ Livrée   |
+| 3     | Fournisseurs de données sportives (API-Football, Sportmonks, football-data.org, The Odds API), synchronisation planifiée                                                                                                                                                                                    | ✅ Livrée   |
+| 4     | Moteur statistique : Poisson bayésien, Dixon-Coles, Elo, régression logistique, gradient boosting, validation hors échantillon, calibration, Monte-Carlo                                                                                                                                                    | ✅ Livrée   |
+| 5     | GermySoft AI Orchestrator : OpenAI, Claude et DeepSeek en parallèle, sortie JSON stricte validée, tolérance aux pannes, quotas, journal des appels                                                                                                                                                          | ✅ Livrée   |
+| 6     | Consensus : moyenne pondérée par la performance mesurée (appariée au moteur, rétrécie vers des poids égaux), médiane, écart, désaccord, divergences expliquées, prédictions de consensus immuables                                                                                                          | ✅ Livrée   |
+| 7     | Générateur de combinaisons (exhaustif ou optimisé, 2 à 8 sélections, corrélations exactes d'une même rencontre) et simulateur Monte-Carlo (10 000 à 100 000 tirages, scénarios hypothétiques)                                                                                                               | ✅ Livrée   |
+| 8     | Value Bets (moteur contre cotes sans marge, avertissements, première détection figée), matchs en direct (synchronisation économe en quota, estimation indicative), notifications (application, temps réel, e-mail)                                                                                          | ✅ Livrée   |
+| 9     | Historique (règlement automatique sur le score du temps réglementaire, cote de clôture), autopsie factuelle, Performance Lab (Brier, log loss, calibration, intervalles de confiance, ROI et CLV des value bets, backtests)                                                                                 | ✅ Livrée   |
+| 10    | Administration complète (utilisateurs et suspensions, offres et prix, paiements, paramètres légaux, journal paginé), monétisation (CinetPay ou Paystack, prépayé, reçus), jeu responsable renforcé (temps compté par le serveur, délai de réflexion, pause), pages légales, export et suppression du compte | ✅ Livrée   |
+| 11    | Tests et optimisation                                                                                                                                                                                                                                                                                       | ⏭️ Suivante |
 
 Voir [docs/ROADMAP.md](docs/ROADMAP.md) et [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Démarrage
+
+## Ouvrir la dernière version depuis GitHub
+
+Une seule commande met à jour le code depuis GitHub, installe les dépendances et lance l'application sur http://localhost:8080 :
+
+```bash
+npm run maj-et-lancer
+```
+
+Elle exige un dépôt déjà cloné (`git clone https://github.com/germysofttechnology/germysoft-predict`) et Node.js installé. Sans fichier `.env.local`, le mode démonstration fonctionne ; la connexion réelle utilise les valeurs publiques de `src/config/supabase.public.ts`.
 
 ```bash
 npm install
@@ -32,16 +42,16 @@ cp .env.example .env.local   # facultatif en Phase 1
 npm run dev                  # http://localhost:8080
 ```
 
-L'application se connecte au projet Supabase **GermySoftPredict** (URL et clé *publishable* publiques dans `src/config/supabase.public.ts`, remplaçables par `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`). Un **mode démonstration** reste disponible : toutes ses données sont fictives et signalées comme telles.
+L'application se connecte au projet Supabase **GermySoftPredict** (URL et clé _publishable_ publiques dans `src/config/supabase.public.ts`, remplaçables par `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`). Un **mode démonstration** reste disponible : toutes ses données sont fictives et signalées comme telles.
 
-| Commande | Rôle |
-| -------- | ---- |
-| `npm run dev` | Serveur de développement |
-| `npm run build` | Build de production (`dist/`) |
-| `npm run build:preview` | Build statique autonome (chemins relatifs + routage par hash) |
-| `npm test` | 228 tests unitaires : moteur statistique, orchestrateur IA, consensus, combinaisons et simulateur, value bets, estimation en direct, règlement et statistiques de performance (parité avec SQL), autopsie, paiements (CinetPay, Paystack, signatures, adresse de retour), e-mails, adaptateurs fournisseurs, conversions (Vitest) |
-| `npm run test:db` | 489 tests du schéma SQL, des RLS, des imports, du moteur, de l'orchestrateur IA, du consensus, des combinaisons, des value bets, du direct, des notifications, du règlement, du Performance Lab, des paiements, de la suspension et du jeu responsable (Postgres embarqué) |
-| `npm run lint` / `npm run typecheck` | Qualité du code |
+| Commande                             | Rôle                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                        | Serveur de développement                                                                                                                                                                                                                                                                                                          |
+| `npm run build`                      | Build de production (`dist/`)                                                                                                                                                                                                                                                                                                     |
+| `npm run build:preview`              | Build statique autonome (chemins relatifs + routage par hash)                                                                                                                                                                                                                                                                     |
+| `npm test`                           | 228 tests unitaires : moteur statistique, orchestrateur IA, consensus, combinaisons et simulateur, value bets, estimation en direct, règlement et statistiques de performance (parité avec SQL), autopsie, paiements (CinetPay, Paystack, signatures, adresse de retour), e-mails, adaptateurs fournisseurs, conversions (Vitest) |
+| `npm run test:db`                    | 489 tests du schéma SQL, des RLS, des imports, du moteur, de l'orchestrateur IA, du consensus, des combinaisons, des value bets, du direct, des notifications, du règlement, du Performance Lab, des paiements, de la suspension et du jeu responsable (Postgres embarqué)                                                        |
+| `npm run lint` / `npm run typecheck` | Qualité du code                                                                                                                                                                                                                                                                                                                   |
 
 ## Activer les IA (Phase 5)
 

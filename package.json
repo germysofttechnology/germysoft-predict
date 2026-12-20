@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "maj-et-lancer": "git pull --ff-only && npm install && vite",
     "build": "tsc -b && vite build",
     "build:preview": "tsc -b && vite build --mode preview --outDir dist-preview",
     "preview": "vite preview",
