@@ -128,114 +128,120 @@ export default function BetJournal() {
 
       <Panel>
         <PanelHeader title="Résumé" description="Résultat net mesuré sur les sélections réglées. Une espérance n'est jamais un gain." />
-        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-          <div>
-            <dt className="text-xs text-muted-foreground">Sélections</dt>
-            <dd className="font-semibold tabular">{summary.count}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">En attente</dt>
-            <dd className="font-semibold tabular">{summary.pending}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">Gagnées / perdues</dt>
-            <dd className="font-semibold tabular">
-              {summary.won} / {summary.lost}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">Résultat net mesuré</dt>
-            <dd className="font-semibold tabular">
-              {signed(summary.net)}
-              {summary.roi != null && (
-                <span className="ml-2 text-xs font-normal text-muted-foreground">({formatPercent(summary.roi, 1)} des mises)</span>
-              )}
-            </dd>
-          </div>
-        </dl>
+        <div className="space-y-3 px-5 pb-5">
+          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            <div>
+              <dt className="text-xs text-muted-foreground">Sélections</dt>
+              <dd className="font-semibold tabular">{summary.count}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">En attente</dt>
+              <dd className="font-semibold tabular">{summary.pending}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Gagnées / perdues</dt>
+              <dd className="font-semibold tabular">
+                {summary.won} / {summary.lost}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Résultat net mesuré</dt>
+              <dd className="font-semibold tabular">
+                {signed(summary.net)}
+                {summary.roi != null && (
+                  <span className="ml-2 text-xs font-normal text-muted-foreground">({formatPercent(summary.roi, 1)} des mises)</span>
+                )}
+              </dd>
+            </div>
+          </dl>
+        </div>
       </Panel>
 
       <Panel>
         <PanelHeader title="Nouvelle sélection" description="Matchs à venir uniquement. La cote est pré-remplie avec la cote observée, modifiable." />
-        {upcoming.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Aucun match à venir à noter pour le moment.</p>
-        ) : (
-          <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit}>
-            <label className="grid gap-1 text-sm sm:col-span-2">
-              <span className="text-xs text-muted-foreground">Rencontre</span>
-              <select className="h-9 rounded-md border bg-background px-2" value={matchId} onChange={(e) => pickMatch(e.target.value)} required>
-                <option value="">Choisir une rencontre</option>
-                {upcoming.map((i) => (
-                  <option key={i.match.id} value={i.match.id}>
-                    {i.match.home.name} – {i.match.away.name} ({formatDateTime(i.match.kickoff)})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <fieldset className="grid gap-1 text-sm sm:col-span-2">
-              <legend className="text-xs text-muted-foreground">Issue</legend>
-              <div className="flex gap-2">
-                {SELECTIONS.map((s) => (
-                  <label
-                    key={s.id}
-                    className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10"
-                  >
-                    <input
-                      type="radio"
-                      name="selection"
-                      value={s.id}
-                      checked={selection === s.id}
-                      onChange={() => pickSelection(s.id)}
-                      className="sr-only"
-                    />
-                    <span className="font-semibold">{s.label}</span>
-                    {chosen?.odds && <span className="tabular text-muted-foreground">{formatOdds(chosen.odds[s.key])}</span>}
-                  </label>
-                ))}
+        <div className="space-y-3 px-5 pb-5">
+          {upcoming.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Aucun match à venir à noter pour le moment.</p>
+          ) : (
+            <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit}>
+              <label className="grid gap-1 text-sm sm:col-span-2">
+                <span className="text-xs text-muted-foreground">Rencontre</span>
+                <select className="h-9 rounded-md border bg-background px-2" value={matchId} onChange={(e) => pickMatch(e.target.value)} required>
+                  <option value="">Choisir une rencontre</option>
+                  {upcoming.map((i) => (
+                    <option key={i.match.id} value={i.match.id}>
+                      {i.match.home.name} – {i.match.away.name} ({formatDateTime(i.match.kickoff)})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <fieldset className="grid gap-1 text-sm sm:col-span-2">
+                <legend className="text-xs text-muted-foreground">Issue</legend>
+                <div className="flex gap-2">
+                  {SELECTIONS.map((s) => (
+                    <label
+                      key={s.id}
+                      className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10"
+                    >
+                      <input
+                        type="radio"
+                        name="selection"
+                        value={s.id}
+                        checked={selection === s.id}
+                        onChange={() => pickSelection(s.id)}
+                        className="sr-only"
+                      />
+                      <span className="font-semibold">{s.label}</span>
+                      {chosen?.odds && <span className="tabular text-muted-foreground">{formatOdds(chosen.odds[s.key])}</span>}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="grid gap-1 text-sm">
+                <span className="text-xs text-muted-foreground">Cote</span>
+                <Input inputMode="decimal" value={odds} onChange={(e) => setOdds(e.target.value)} placeholder="2.10" required />
+              </label>
+              <label className="grid gap-1 text-sm">
+                <span className="text-xs text-muted-foreground">Mise (montant saisi, sans devise)</span>
+                <Input inputMode="decimal" value={stake} onChange={(e) => setStake(e.target.value)} placeholder="5000" required />
+              </label>
+              <label className="grid gap-1 text-sm sm:col-span-2">
+                <span className="text-xs text-muted-foreground">Note (facultative, 240 caractères)</span>
+                <Input value={note} maxLength={240} onChange={(e) => setNote(e.target.value)} />
+              </label>
+              <div className="sm:col-span-2 flex items-center justify-between gap-3">
+                <p className="text-xs text-muted-foreground">Une entrée ne peut être ajoutée ou supprimée qu'avant le coup d'envoi.</p>
+                <Button type="submit" disabled={journal.add.isPending}>
+                  Ajouter au journal
+                </Button>
               </div>
-            </fieldset>
-            <label className="grid gap-1 text-sm">
-              <span className="text-xs text-muted-foreground">Cote</span>
-              <Input inputMode="decimal" value={odds} onChange={(e) => setOdds(e.target.value)} placeholder="2.10" required />
-            </label>
-            <label className="grid gap-1 text-sm">
-              <span className="text-xs text-muted-foreground">Mise (montant saisi, sans devise)</span>
-              <Input inputMode="decimal" value={stake} onChange={(e) => setStake(e.target.value)} placeholder="5000" required />
-            </label>
-            <label className="grid gap-1 text-sm sm:col-span-2">
-              <span className="text-xs text-muted-foreground">Note (facultative, 240 caractères)</span>
-              <Input value={note} maxLength={240} onChange={(e) => setNote(e.target.value)} />
-            </label>
-            <div className="sm:col-span-2 flex items-center justify-between gap-3">
-              <p className="text-xs text-muted-foreground">Une entrée ne peut être ajoutée ou supprimée qu'avant le coup d'envoi.</p>
-              <Button type="submit" disabled={journal.add.isPending}>
-                Ajouter au journal
-              </Button>
-            </div>
-          </form>
-        )}
+            </form>
+          )}
+        </div>
       </Panel>
 
       <Panel>
         <PanelHeader title="Sélections enregistrées" />
-        {journal.isLoading && <p className="text-sm text-muted-foreground">Chargement du journal…</p>}
-        {journal.isError && <ErrorState error={journal.error} />}
-        {!journal.isLoading && !journal.isError && settled.length === 0 && (
-          <p className="text-sm text-muted-foreground">Aucune sélection enregistrée.</p>
-        )}
-        {settled.length > 0 && (
-          <ul className="divide-y" aria-label="Sélections enregistrées">
-            {settled.map(({ entry, result }) => (
-              <JournalRowView
-                key={entry.id}
-                entry={entry}
-                status={result.status}
-                net={result.net}
-                onRemove={() => journal.remove.mutate(entry.id, { onError: (e) => toast.error(e.message) })}
-              />
-            ))}
-          </ul>
-        )}
+        <div className="space-y-3 px-5 pb-5">
+          {journal.isLoading && <p className="text-sm text-muted-foreground">Chargement du journal…</p>}
+          {journal.isError && <ErrorState error={journal.error} />}
+          {!journal.isLoading && !journal.isError && settled.length === 0 && (
+            <p className="text-sm text-muted-foreground">Aucune sélection enregistrée.</p>
+          )}
+          {settled.length > 0 && (
+            <ul className="divide-y" aria-label="Sélections enregistrées">
+              {settled.map(({ entry, result }) => (
+                <JournalRowView
+                  key={entry.id}
+                  entry={entry}
+                  status={result.status}
+                  net={result.net}
+                  onRemove={() => journal.remove.mutate(entry.id, { onError: (e) => toast.error(e.message) })}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
       </Panel>
     </div>
   );
