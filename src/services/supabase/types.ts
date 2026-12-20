@@ -358,6 +358,32 @@ export type Database = {
           },
         ];
       };
+      bets_journal: {
+        Row: {
+          created_at: string;
+          id: string;
+          market: string;
+          match_id: string;
+          note: string | null;
+          odds: number;
+          selection: string;
+          stake: number;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          market: string;
+          match_id: string;
+          note?: string | null;
+          odds: number;
+          selection: string;
+          stake: number;
+          user_id?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["bets_journal"]["Insert"]>;
+        Relationships: [];
+      };
       favorites: {
         Row: {
           created_at: string;
@@ -1193,6 +1219,7 @@ export type Database = {
       get_public_settings: { Args: Record<string, never>; Returns: Json };
       get_public_promotions: { Args: Record<string, never>; Returns: Json };
       get_sync_freshness: { Args: Record<string, never>; Returns: Json };
+      get_bet_journal: { Args: Record<string, never>; Returns: Json };
       payment_quote: { Args: { _plan: Database["public"]["Enums"]["plan_tier"]; _months: number }; Returns: Json };
       rg_set_limits: { Args: { _reality: number | null; _daily: number | null }; Returns: Json };
       rg_cancel_pending: { Args: Record<string, never>; Returns: Json };

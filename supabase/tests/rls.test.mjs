@@ -2654,6 +2654,71 @@ console.log("\nPrix par durée et promotions");
     (await q("select count(*)::int n from public.promotions where id=$1 and ends_at <= now()", [PROMO_3])).rows[0].n === 1,
   );
 
+  // Journal de paris : entrées privées, ajout et suppression seulement avant le coup d'envoi
+  console.log("\nJournal de paris");
+  const PJ2 = (
+    await q(
+      `insert into auth.users (email, raw_user_meta_data) values ('j2@price.ci', '{"full_name":"Journal","age_confirmed":"true","terms_accepted":"true"}') returning id`,
+    )
+  ).rows[0].id;
+  await db.exec(`
+    insert into public.matches (id, sport_id, competition_id, kickoff_at, home_team_id, away_team_id, status, home_score, away_score, decided_in)
+      select '00000000-0000-0000-0000-0000000000f3','football', competition_id, now() - interval '3 hours', home_team_id, away_team_id, 'finished', 2, 0, 'regular'
+        from public.matches where id='00000000-0000-0000-0000-0000000000f1';
+  `);
+  const refusedBy = async (fn) => {
+    try {
+      await fn();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  let betId = null;
+  await as(PW1, async () => {
+    const inserted = await q(
+      "insert into public.bets_journal (match_id, market, selection, odds, stake, note) values ('00000000-0000-0000-0000-0000000000f1','FT_1X2','home',2.10,5000,'test') returning id, user_id",
+    );
+    betId = inserted.rows[0].id;
+    ok("analyste : entrée ajoutée avant le coup d'envoi, à son nom", inserted.rows[0].user_id === PW1);
+    const mine = (await q("select public.get_bet_journal() r")).rows[0].r;
+    ok("analyste : journal renvoie sa sélection avec les faits du match", mine.length === 1 && mine[0].home_name === "Équipe test 1" && mine[0].odds === 2.1);
+    ok(
+      "analyste : refus d'un match déjà commencé",
+      await refusedBy(() => q("insert into public.bets_journal (match_id, market, selection, odds, stake) values ('00000000-0000-0000-0000-0000000000f2','FT_1X2','away',3.0,1000)")),
+    );
+    ok(
+      "analyste : refus d'un match terminé",
+      await refusedBy(() => q("insert into public.bets_journal (match_id, market, selection, odds, stake) values ('00000000-0000-0000-0000-0000000000f3','FT_1X2','away',3.0,1000)")),
+    );
+    ok(
+      "analyste : refus d'une issue inconnue du 1X2",
+      await refusedBy(() => q("insert into public.bets_journal (match_id, market, selection, odds, stake) values ('00000000-0000-0000-0000-0000000000f1','FT_1X2','over',2.0,1000)")),
+    );
+    ok(
+      "analyste : refus d'une cote ou d'une mise hors bornes",
+      (await refusedBy(() => q("insert into public.bets_journal (match_id, market, selection, odds, stake) values ('00000000-0000-0000-0000-0000000000f1','FT_1X2','draw',1.0,1000)"))) &&
+        (await refusedBy(() => q("insert into public.bets_journal (match_id, market, selection, odds, stake) values ('00000000-0000-0000-0000-0000000000f1','FT_1X2','draw',3.0,0)"))),
+    );
+  });
+  await as(PJ2, async () => {
+    ok("autre compte : entrées d'un analyste invisibles", (await q("select count(*)::int n from public.bets_journal")).rows[0].n === 0);
+    ok("autre compte : journal vide", (await q("select public.get_bet_journal() r")).rows[0].r.length === 0);
+    ok(
+      "autre compte : suppression de l'entrée d'autrui sans effet",
+      (await q("delete from public.bets_journal where id=$1", [betId])).rowCount === 0,
+    );
+  });
+  await as(PW1, async () => {
+    ok("analyste : suppression avant le coup d'envoi autorisée", (await q("delete from public.bets_journal where id=$1", [betId])).rowCount === 1);
+  });
+  await db.exec("insert into public.bets_journal (match_id, market, selection, odds, stake, user_id) values ('00000000-0000-0000-0000-0000000000f1','FT_1X2','draw',3.2,500, '" + PW1 + "')");
+  const lockedId = (await q("select id from public.bets_journal where user_id=$1 limit 1", [PW1])).rows[0].id;
+  await db.exec("update public.matches set status='finished', home_score=1, away_score=1, decided_in='regular', kickoff_at=now() - interval '1 hour' where id='00000000-0000-0000-0000-0000000000f1'");
+  await as(PW1, async () => {
+    ok("analyste : suppression refusée une fois le match commencé", (await q("delete from public.bets_journal where id=$1", [lockedId])).rowCount === 0);
+  });
+
   // Fraîcheur des synchronisations : aucun visiteur, et pour un compte, seulement les dates (pas d'erreur fournisseur)
   await q("insert into public.sync_runs (provider_id, job, status, finished_at, error) values ((select id from public.provider_status limit 1), 'fixtures', 'failed', now(), 'secret fournisseur')");
   await as(null, async () => {

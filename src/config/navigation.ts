@@ -1,4 +1,5 @@
 import {
+  BookOpenText,
   BadgePercent,
   Bell,
   CalendarDays,
@@ -103,6 +104,14 @@ export const NAV_GROUPS: NavGroup[] = [
         phase: 7,
         description: "Combinaisons de 2 à 8 sélections en mode exhaustif ou optimisé, avec détection des événements corrélés.",
         requires: ["Moteur statistique (Phase 4)", "Cotes (Phase 3)"],
+      },
+      {
+        path: "/journal",
+        label: "Journal de paris",
+        icon: BookOpenText,
+        phase: 10,
+        description: "Sélections notées avant le coup d'envoi, réglées sur le score réglementaire ; résultat net mesuré, sans placement de pari.",
+        requires: ["Authentification Supabase (Phase 2)", "Résultats réglés (Phase 9)"],
       },
       {
         path: "/value-bets",
