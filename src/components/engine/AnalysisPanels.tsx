@@ -17,7 +17,7 @@ export function ModelComparison({ analysis }: { analysis: EngineAnalysis }) {
         title="Comparaison des modèles"
         description="Chaque modèle est entraîné sur l'historique, puis pondéré selon sa justesse hors échantillon."
       />
-      <div className="overflow-x-auto border-t">
+      <div tabIndex={0} className="overflow-x-auto border-t">
         <table className="w-full min-w-[460px] text-sm">
           <thead>
             <tr className="text-xs text-muted-foreground">
@@ -75,7 +75,7 @@ export function ScoreMatrix({ analysis, homeName, awayName }: { analysis: Engine
         title="Matrice des scores"
         description={`Probabilité de chaque score, buts de ${homeName} en ligne et de ${awayName} en colonne.`}
       />
-      <div className="overflow-x-auto border-t px-5 py-4">
+      <div tabIndex={0} className="overflow-x-auto border-t px-5 py-4">
         <table className="mx-auto border-separate border-spacing-[3px] text-[11px] tabular">
           <thead>
             <tr>
@@ -191,10 +191,10 @@ export function MarketsTable({ analysis }: { analysis: EngineAnalysis }) {
         description="Probabilités dérivées de la matrice des scores. La cote juste est 1 / probabilité, sans marge. Corners, cartons et mi-temps ne sont pas estimés : le modèle n'utilise pas ces données."
       />
       <div className="grid border-t 2xl:grid-cols-2 2xl:divide-x [&>*]:min-w-0">
-        <div className="overflow-x-auto">
+        <div tabIndex={0} className="overflow-x-auto">
           <MarketGroupTable groups={MARKET_GROUPS.slice(0, 3)} analysis={analysis} quotes={quotes} />
         </div>
-        <div className="overflow-x-auto border-t 2xl:border-t-0">
+        <div tabIndex={0} className="overflow-x-auto border-t 2xl:border-t-0">
           <MarketGroupTable groups={MARKET_GROUPS.slice(3)} analysis={analysis} quotes={quotes} />
         </div>
       </div>

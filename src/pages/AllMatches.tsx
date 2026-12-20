@@ -147,7 +147,7 @@ function StandingsPanel() {
       ) : standings.isError ? (
         <ErrorState error={standings.error} className="m-5" />
       ) : rows.length ? (
-        <div className="scrollbar-thin overflow-x-auto border-t">
+        <div tabIndex={0} className="scrollbar-thin overflow-x-auto border-t">
           <table className="w-full min-w-[620px] text-sm">
             <thead>
               <tr className="text-xs text-muted-foreground">

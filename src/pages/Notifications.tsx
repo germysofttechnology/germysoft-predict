@@ -130,7 +130,7 @@ export default function NotificationsPage() {
                       <p className="text-sm font-medium">{n.title}</p>
                     )}
                     {n.body && <p className="mt-0.5 text-sm text-muted-foreground">{n.body}</p>}
-                    <p className="mt-1 text-[12px] text-muted-foreground/80">
+                    <p className="mt-1 text-[12px] text-muted-foreground">
                       {formatRelative(n.createdAt)}
                       {!n.read && <span className="sr-only"> (non lue)</span>}
                     </p>

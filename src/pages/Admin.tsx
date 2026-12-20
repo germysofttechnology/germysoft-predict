@@ -229,7 +229,7 @@ function AdminLive() {
           ) : users.isError ? (
             <ErrorState error={users.error} onRetry={() => users.refetch()} className="m-5" />
           ) : (
-            <div className="scrollbar-thin relative overflow-x-auto border-t">
+            <div tabIndex={0} className="scrollbar-thin relative overflow-x-auto border-t">
               <table className="w-full min-w-[720px] text-sm">
                 <thead>
                   <tr className="text-left text-xs text-muted-foreground">

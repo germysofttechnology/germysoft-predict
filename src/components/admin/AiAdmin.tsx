@@ -465,7 +465,7 @@ export function AiAdmin() {
               </EmptyState>
             </div>
           ) : (
-            <div className="overflow-x-auto border-t">
+            <div tabIndex={0} className="overflow-x-auto border-t">
               <table className="w-full min-w-[760px] text-[13px]">
                 <thead>
                   <tr className="text-xs text-muted-foreground">

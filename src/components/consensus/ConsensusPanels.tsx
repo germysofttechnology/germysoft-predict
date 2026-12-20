@@ -44,7 +44,7 @@ export function ConsensusMethodPanel({ method, isDemo }: { method: ConsensusMeth
             : `Poids égaux pour l'instant : une IA ne gagne ou ne perd du poids qu'après ${s.minPairedMatches} rencontres réglées analysées en même temps que le moteur.`
         }
       />
-      <div className="overflow-x-auto border-t">
+      <div tabIndex={0} className="overflow-x-auto border-t">
         <table className="w-full min-w-[720px] text-sm">
           <thead>
             <tr className="text-xs text-muted-foreground">
@@ -218,7 +218,7 @@ export function ConsensusDetailView({
 
       <Panel>
         <PanelHeader title="Sources et poids" description="Estimation de chaque source au moment du calcul et poids retenu pour cette rencontre." />
-        <div className="overflow-x-auto border-t">
+        <div tabIndex={0} className="overflow-x-auto border-t">
           <table className="w-full min-w-[620px] text-sm">
             <thead>
               <tr className="text-xs text-muted-foreground">
@@ -271,7 +271,7 @@ export function ConsensusDetailView({
       <div className="grid gap-5 xl:grid-cols-2 [&>*]:min-w-0">
         <Panel>
           <PanelHeader title="Dispersion" description="Médiane, écart entre la plus haute et la plus basse estimation, et écart-type, par issue." />
-          <div className="overflow-x-auto border-t">
+          <div tabIndex={0} className="overflow-x-auto border-t">
             <table className="w-full min-w-[460px] text-sm">
               <thead>
                 <tr className="whitespace-nowrap text-xs text-muted-foreground">
@@ -307,7 +307,7 @@ export function ConsensusDetailView({
             description="Probabilités sans marge, moyennées sur les bookmakers qui cotent les trois issues."
           />
           {detail.market ? (
-            <div className="overflow-x-auto border-t">
+            <div tabIndex={0} className="overflow-x-auto border-t">
               <table className="w-full min-w-[400px] text-sm">
                 <thead>
                   <tr className="whitespace-nowrap text-xs text-muted-foreground">

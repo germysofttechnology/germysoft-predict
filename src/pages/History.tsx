@@ -176,7 +176,7 @@ export default function History() {
         {!consensusAllowed && (
           <p className="flex h-9 items-center gap-1.5 text-[12px] text-muted-foreground">
             <Lock className="size-3.5" aria-hidden /> Historique du consensus :{" "}
-            <Link to="/abonnements" className="text-primary underline-offset-4 hover:underline">
+            <Link to="/abonnements" className="text-link underline underline-offset-4 hover:no-underline">
               offres Premium et Expert
             </Link>
           </p>
@@ -213,7 +213,7 @@ export default function History() {
             </div>
           ) : (
             <>
-              <div className="hidden overflow-x-auto border-t lg:block">
+              <div tabIndex={0} className="hidden overflow-x-auto border-t lg:block">
                 <table className="w-full min-w-[900px] text-sm">
                   <thead>
                     <tr className="text-xs text-muted-foreground">
@@ -337,7 +337,7 @@ export default function History() {
       )}
       <p className="text-[12px] text-muted-foreground">
         Mesures agrégées, calibration et backtests du moteur :{" "}
-        <Link to="/performance" className="text-primary underline-offset-4 hover:underline">
+        <Link to="/performance" className="text-link underline underline-offset-4 hover:no-underline">
           Performance Lab
         </Link>
         . Les résultats passés ne préjugent pas des résultats futurs.

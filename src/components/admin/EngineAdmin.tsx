@@ -295,7 +295,7 @@ export function EngineAdmin() {
               </Button>
             }
           />
-          <div className="overflow-x-auto border-t">
+          <div tabIndex={0} className="overflow-x-auto border-t">
             <table className="w-full min-w-[520px] text-sm">
               <thead>
                 <tr className="text-xs text-muted-foreground">
@@ -391,7 +391,7 @@ export function EngineAdmin() {
       <Panel>
         <PanelHeader title="Dernières exécutions" description="Cliquez sur une ligne pour voir la validation de chaque modèle." />
         {data.runs.length ? (
-          <div className="overflow-x-auto border-t">
+          <div tabIndex={0} className="overflow-x-auto border-t">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="text-xs text-muted-foreground">

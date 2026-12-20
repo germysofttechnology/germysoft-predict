@@ -141,7 +141,7 @@ function BetCard({ bet }: { bet: ValueBet }) {
         <Flags bet={bet} />
         <Link
           to={`/analyse?date=${dayOf(bet.kickoff)}&match=${encodeURIComponent(bet.matchId)}`}
-          className="text-[13px] font-medium text-primary underline-offset-4 hover:underline"
+          className="text-[13px] font-medium text-link underline underline-offset-4 hover:no-underline"
         >
           Analyse
         </Link>
@@ -155,7 +155,7 @@ function PlanGate() {
     <Panel className="px-6 py-10">
       <EmptyState icon={Lock} title="Value Bets réservés aux offres Premium et Expert">
         La comparaison des probabilités du moteur avec les cotes sans marge, et les alertes associées, sont incluses à partir de l'offre Premium.{" "}
-        <Link to="/abonnements" className="font-medium text-primary underline-offset-4 hover:underline">
+        <Link to="/abonnements" className="font-medium text-link underline underline-offset-4 hover:no-underline">
           Voir les offres
         </Link>
       </EmptyState>
@@ -181,7 +181,7 @@ function Method({ minEv, maxEdge, minQuality }: { minEv: number; maxEdge: number
           <span className="font-medium text-foreground">Avertissements</span> : données sous {minQuality} sur 100, incertitude élevée du moteur ou
           écart inhabituel. Aucun signal n'est un conseil de mise ; GermySoft-Predict ne place aucun pari. La justesse des signaux passés est mesurée
           dans le{" "}
-          <Link to="/performance" className="text-primary underline-offset-4 hover:underline">
+          <Link to="/performance" className="text-link underline underline-offset-4 hover:no-underline">
             Performance Lab
           </Link>
           .
@@ -298,7 +298,7 @@ export default function ValueBets() {
                 </div>
               ) : (
                 <>
-                  <div className="hidden overflow-x-auto border-t lg:block">
+                  <div tabIndex={0} className="hidden overflow-x-auto border-t lg:block">
                     <table className="w-full min-w-[980px] text-sm">
                       <thead>
                         <tr className="text-xs text-muted-foreground">

@@ -144,7 +144,7 @@ export default function Signup() {
       </form>
       <p className="mt-5 text-center text-sm text-muted-foreground">
         Déjà inscrit ?{" "}
-        <Link to="/connexion" className="font-medium text-primary underline-offset-4 hover:underline">
+        <Link to="/connexion" className="font-medium text-link underline underline-offset-4 hover:no-underline">
           Se connecter
         </Link>
       </p>

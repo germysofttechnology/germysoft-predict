@@ -505,7 +505,7 @@ function PaymentHistory({ userId }: { userId: string | undefined }) {
       {orders.isError && <ErrorState error={orders.error} onRetry={() => orders.refetch()} className="mt-4" />}
       {orders.data && orders.data.length === 0 && <p className="mt-3 text-sm text-muted-foreground">Aucun paiement pour le moment.</p>}
       {orders.data && orders.data.length > 0 && (
-        <div className="relative mt-4 overflow-x-auto">
+        <div tabIndex={0} className="relative mt-4 overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b text-left text-[12px] text-muted-foreground">

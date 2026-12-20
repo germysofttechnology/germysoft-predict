@@ -111,7 +111,6 @@ export function SlateTimeline({ insights, onSelect }: { insights: MatchInsight[]
                     live && "border-destructive/50",
                   )}
                   style={{ left: x + 16, top: 34 + lane * LANE_H, width: CHIP_W, height: CHIP_H }}
-                  aria-label={`${ins.match.home.name} contre ${ins.match.away.name}, ${formatTime(ins.match.kickoff)}, ${ins.competition.name}`}
                 >
                   <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
                     <span className="flex min-w-0 items-center gap-1.5">

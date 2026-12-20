@@ -731,7 +731,7 @@ function OrdersPanel({ onChanged }: { onChanged: () => void }) {
       {orders.isError && <ErrorState error={orders.error} onRetry={() => orders.refetch()} className="m-5" />}
       {orders.data && orders.data.rows.length === 0 && <p className="border-t px-5 py-6 text-sm text-muted-foreground">Aucune commande.</p>}
       {orders.data && orders.data.rows.length > 0 && (
-        <div className="scrollbar-thin relative overflow-x-auto border-t">
+        <div tabIndex={0} className="scrollbar-thin relative overflow-x-auto border-t">
           <table className="w-full min-w-[860px] text-sm">
             <thead>
               <tr className="text-left text-xs text-muted-foreground">

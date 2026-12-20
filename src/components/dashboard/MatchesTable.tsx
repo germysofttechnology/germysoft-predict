@@ -138,7 +138,7 @@ export function MatchesTable({
               </li>
             ))}
           </ul>
-          <div className="scrollbar-thin hidden overflow-x-auto border-t md:block">
+          <div tabIndex={0} className="scrollbar-thin hidden overflow-x-auto border-t md:block">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="text-left text-xs text-muted-foreground">

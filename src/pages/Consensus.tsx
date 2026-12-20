@@ -75,7 +75,7 @@ function PlanGate() {
       <EmptyState icon={Lock} title="Consensus réservé aux offres Premium et Expert">
         La moyenne pondérée des modèles, leur dispersion et l'explication des désaccords sont incluses à partir de l'offre Premium. Les probabilités
         du moteur statistique restent visibles sur toutes les offres.{" "}
-        <Link to="/abonnements" className="font-medium text-primary underline-offset-4 hover:underline">
+        <Link to="/abonnements" className="font-medium text-link underline underline-offset-4 hover:no-underline">
           Voir les offres
         </Link>
       </EmptyState>

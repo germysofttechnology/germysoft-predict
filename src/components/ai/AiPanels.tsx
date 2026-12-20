@@ -91,7 +91,7 @@ export function AiComparisonTable({ insight, analyses }: { insight: MatchInsight
         title="Comparaison des estimations"
         description="Probabilités publiées par chaque source pour cette rencontre. L'écart se mesure en points par rapport au moteur statistique, sur l'issue la plus éloignée."
       />
-      <div className="overflow-x-auto border-t">
+      <div tabIndex={0} className="overflow-x-auto border-t">
         <table className="w-full min-w-[640px] text-sm">
           <thead>
             <tr className="text-xs text-muted-foreground">

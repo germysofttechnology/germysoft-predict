@@ -126,9 +126,9 @@ export function SportsDataAdmin() {
                   </div>
                   <p className="mt-1 text-[13px] text-muted-foreground">
                     {p.last_error ?? p.message}
-                    {p.last_checked_at && <span className="text-muted-foreground/70"> Testé {formatRelative(p.last_checked_at)}.</span>}
+                    {p.last_checked_at && <span className="text-muted-foreground"> Testé {formatRelative(p.last_checked_at)}.</span>}
                   </p>
-                  <p className="mt-1 text-[12px] text-muted-foreground/80">
+                  <p className="mt-1 text-[12px] text-muted-foreground">
                     Secret : <code className="rounded bg-muted px-1 py-0.5 text-[11px]">{SECRET_NAMES[p.id]}</code>
                   </p>
                 </div>
@@ -216,7 +216,7 @@ export function SportsDataAdmin() {
       <Panel>
         <PanelHeader title="Historique des synchronisations" />
         {runs.data?.length ? (
-          <div className="scrollbar-thin overflow-x-auto border-t">
+          <div tabIndex={0} className="scrollbar-thin overflow-x-auto border-t">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-xs text-muted-foreground">
@@ -314,7 +314,7 @@ function CompetitionMapping({
       />
       {Boolean(error) && <ErrorState error={error} className="m-5" />}
       {providers.length > 0 && (
-        <div className="scrollbar-thin overflow-x-auto border-t">
+        <div tabIndex={0} className="scrollbar-thin overflow-x-auto border-t">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="text-left text-xs text-muted-foreground">

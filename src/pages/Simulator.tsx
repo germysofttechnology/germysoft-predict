@@ -221,7 +221,7 @@ function Results({ r, stale }: { r: SimulateResponse; stale: boolean }) {
       </div>
 
       {s.scenario.length > 0 && (
-        <div className="overflow-x-auto border-b">
+        <div tabIndex={0} className="overflow-x-auto border-b">
           <table className="w-full min-w-[460px] text-sm">
             <caption className="px-5 pt-3 text-left text-[12px] text-muted-foreground">
               Buts attendus : modèle publié puis scénario hypothétique (jamais enregistré)
@@ -251,7 +251,7 @@ function Results({ r, stale }: { r: SimulateResponse; stale: boolean }) {
       )}
 
       <div className="grid gap-0 xl:grid-cols-2">
-        <div className="overflow-x-auto xl:border-r">
+        <div tabIndex={0} className="overflow-x-auto xl:border-r">
           <table className="w-full min-w-[380px] text-sm">
             <thead>
               <tr className="text-xs text-muted-foreground">

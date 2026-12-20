@@ -80,7 +80,7 @@ function GlobalSearch() {
         }}
         placeholder="Rechercher une équipe ou une compétition"
         aria-label="Rechercher une équipe ou une compétition"
-        className="h-10 w-full rounded-lg border border-input bg-panel pl-9 pr-16 text-sm placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-10 w-full rounded-lg border border-input bg-panel pl-9 pr-16 text-sm placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
       />
       <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground sm:block">
         Ctrl K
@@ -124,7 +124,7 @@ function Notifications() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative" aria-label={`Notifications${unread ? ` (${unread} non lues)` : ""}`}>
+        <Button variant="ghost" size="icon" className="relative" aria-label={`Notifications${unread ? `, ${unread} non lues` : ""}`}>
           <Bell className="size-[18px]" />
           {unread > 0 && (
             <span className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground tabular">
@@ -150,7 +150,7 @@ function Notifications() {
                 <span className="min-w-0">
                   <span className="block text-sm font-medium">{n.title}</span>
                   <span className="block truncate text-xs text-muted-foreground">{n.body}</span>
-                  <span className="mt-0.5 block text-[11px] text-muted-foreground/70">{formatRelative(n.createdAt)}</span>
+                  <span className="mt-0.5 block text-[11px] text-muted-foreground">{formatRelative(n.createdAt)}</span>
                 </span>
               </DropdownMenuItem>
             ))}
@@ -177,12 +177,12 @@ function ProfileMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="flex items-center gap-2.5 rounded-lg py-1 pl-1 pr-2 transition-colors hover:bg-muted"
-          aria-label="Menu du profil"
-        >
-          <span className="grid size-8 place-items-center rounded-full bg-gradient-to-br from-signal to-cyan text-[12px] font-semibold text-white">
+        <button type="button" className="flex items-center gap-2.5 rounded-lg py-1 pl-1 pr-2 transition-colors hover:bg-muted">
+          <span className="sr-only">Menu du profil : </span>
+          <span
+            className="grid size-8 place-items-center rounded-full bg-gradient-to-br from-signal to-cyan text-[12px] font-semibold text-white"
+            aria-hidden="true"
+          >
             {initials}
           </span>
           <span className="hidden text-left leading-tight md:block">

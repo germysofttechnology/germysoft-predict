@@ -16,7 +16,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
       )}
     >
       <div className={cn("flex h-16 items-center border-b border-sidebar-border", collapsed ? "justify-center px-0" : "px-5")}>
-        <Link to="/" aria-label="Accueil GermySoft-Predict">
+        <Link to="/">
           <Logo collapsed={collapsed} />
         </Link>
       </div>

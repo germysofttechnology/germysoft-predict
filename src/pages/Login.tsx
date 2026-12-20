@@ -177,7 +177,7 @@ export default function Login() {
                   type="button"
                   onClick={onResetPassword}
                   disabled={!configured}
-                  className="text-[13px] text-primary underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
+                  className="text-[13px] text-link underline underline-offset-4 hover:no-underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
                 >
                   Mot de passe oublié ?
                 </button>
@@ -219,7 +219,7 @@ export default function Login() {
           {configured && (
             <p className="mt-5 text-center text-sm text-muted-foreground">
               Pas encore de compte ?{" "}
-              <Link to="/inscription" className="font-medium text-primary underline-offset-4 hover:underline">
+              <Link to="/inscription" className="font-medium text-link underline underline-offset-4 hover:no-underline">
                 Créer un compte
               </Link>
             </p>

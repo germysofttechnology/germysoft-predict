@@ -17,7 +17,7 @@ export function SidebarNav({ collapsed = false, onNavigate }: { collapsed?: bool
         return (
           <div key={group.label}>
             {!collapsed ? (
-              <p className="mb-1.5 px-2.5 text-[12px] font-medium text-muted-foreground/80">{group.label}</p>
+              <p className="mb-1.5 px-2.5 text-[12px] font-medium text-muted-foreground">{group.label}</p>
             ) : (
               <div className="mx-auto mb-2 h-px w-6 bg-sidebar-border" />
             )}

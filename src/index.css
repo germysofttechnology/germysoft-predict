@@ -7,6 +7,7 @@
 @layer base {
   /* Mode clair (activé via la classe .light sur <html>) */
   :root {
+    --link: 221 83% 40%;
     --background: 220 33% 97%;
     --foreground: 220 49% 9%;
     --panel: 0 0% 100%;
@@ -57,6 +58,7 @@
     --accent-foreground: 213 94% 78%;
     --primary: 221 83% 53%; /* #2563EB */
     --primary-foreground: 0 0% 100%;
+    --link: 217 91% 72%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 

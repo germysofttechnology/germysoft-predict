@@ -49,7 +49,7 @@ export function AiActivityPanel({ statuses, loading }: { statuses?: ProviderStat
                 <p className="mt-2 pl-11 text-[12px] leading-snug text-muted-foreground">
                   {s.message}
                   {s.lastCheckedAt && s.state !== "missing_config" && (
-                    <span className="text-muted-foreground/70"> Vérifié {formatRelative(s.lastCheckedAt)}.</span>
+                    <span className="text-muted-foreground"> Vérifié {formatRelative(s.lastCheckedAt)}.</span>
                   )}
                 </p>
               </li>

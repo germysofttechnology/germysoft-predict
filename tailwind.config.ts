@@ -25,6 +25,7 @@ export default {
           DEFAULT: "hsl(var(--panel))",
           raised: "hsl(var(--panel-raised))",
         },
+        link: "hsl(var(--link, var(--primary)))",
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",

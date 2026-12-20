@@ -26,7 +26,7 @@ export function KpiStrip({ summary }: { summary: DashboardData["summary"] }) {
         >
           <p className="text-[13px] text-muted-foreground">{it.label}</p>
           <p className={cn("mt-1 text-[28px] font-semibold leading-none tracking-tight tabular", it.tone)}>{it.value}</p>
-          <p className="mt-1.5 text-[12px] text-muted-foreground/80">{it.hint}</p>
+          <p className="mt-1.5 text-[12px] text-muted-foreground">{it.hint}</p>
         </div>
       ))}
     </section>

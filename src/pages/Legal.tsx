@@ -27,7 +27,7 @@ function LegalLayout({ title, children }: { title: string; children: ReactNode }
     <div className="min-h-screen bg-background">
       <header className="border-b">
         <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <Link to={session ? "/" : "/connexion"} aria-label="Accueil GermySoft-Predict">
+          <Link to={session ? "/" : "/connexion"}>
             <Logo />
           </Link>
           <Link to={session ? "/" : "/connexion"} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">

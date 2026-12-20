@@ -107,8 +107,8 @@ export function ConsensusPanel({
                         title={`${MODEL_LABELS[e.source]} : ${formatPercent(e.p, 1)}`}
                       />
                     ))}
-                    <span className="absolute -bottom-1 left-0 text-[10px] tabular text-muted-foreground/70">{formatPercent(Math.max(0, lo))}</span>
-                    <span className="absolute -bottom-1 right-0 text-[10px] tabular text-muted-foreground/70">
+                    <span className="absolute -bottom-1 left-0 text-[10px] tabular text-muted-foreground">{formatPercent(Math.max(0, lo))}</span>
+                    <span className="absolute -bottom-1 right-0 text-[10px] tabular text-muted-foreground">
                       {formatPercent(c.probability + WINDOW)}
                     </span>
                   </div>
@@ -126,7 +126,7 @@ export function ConsensusPanel({
       ) : locked ? (
         <p className="border-t px-5 py-8 text-sm text-muted-foreground">
           Le consensus des modèles est inclus à partir de l'offre Premium.{" "}
-          <Link to="/abonnements" className="font-medium text-primary underline-offset-4 hover:underline">
+          <Link to="/abonnements" className="font-medium text-link underline underline-offset-4 hover:no-underline">
             Voir les offres
           </Link>
         </p>
@@ -141,7 +141,7 @@ export function ConsensusPanel({
           modèles n'est pas une preuve de fiabilité.
         </span>
         {!locked && (
-          <Link to="/consensus" className="shrink-0 font-medium text-primary underline-offset-4 hover:underline">
+          <Link to="/consensus" className="shrink-0 font-medium text-link underline underline-offset-4 hover:no-underline">
             Détail du consensus
           </Link>
         )}

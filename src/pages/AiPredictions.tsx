@@ -199,7 +199,7 @@ function PlanGate() {
       <EmptyState icon={Lock} title="Analyses IA réservées aux offres Starter et supérieures">
         Les analyses de GPT, Claude et DeepSeek, avec leurs facteurs, risques et données manquantes, sont incluses à partir de l'offre Starter (5
         analyses par jour).{" "}
-        <Link to="/abonnements" className="font-medium text-primary underline-offset-4 hover:underline">
+        <Link to="/abonnements" className="font-medium text-link underline underline-offset-4 hover:no-underline">
           Voir les offres
         </Link>
       </EmptyState>

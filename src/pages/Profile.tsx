@@ -95,7 +95,7 @@ export default function Profile() {
                   {account.subscription?.current_period_end && account.plan.id !== "free" && (
                     <span className="text-muted-foreground"> · jusqu'au {formatDateShort(account.subscription.current_period_end)}</span>
                   )}{" "}
-                  <Link to="/abonnements" className="ml-1 text-primary underline-offset-4 hover:underline">
+                  <Link to="/abonnements" className="ml-1 text-link underline underline-offset-4 hover:no-underline">
                     Gérer
                   </Link>
                 </dd>
@@ -108,11 +108,11 @@ export default function Profile() {
               </dl>
               <p className="border-t px-5 py-3 text-[13px] text-muted-foreground">
                 Les prédictions passées et leur règlement se consultent dans l'
-                <Link to="/historique" className="text-primary underline-offset-4 hover:underline">
+                <Link to="/historique" className="text-link underline underline-offset-4 hover:no-underline">
                   Historique
                 </Link>
                 ; vos paiements et reçus dans{" "}
-                <Link to="/abonnements" className="text-primary underline-offset-4 hover:underline">
+                <Link to="/abonnements" className="text-link underline underline-offset-4 hover:no-underline">
                   Abonnements
                 </Link>
                 .
@@ -361,7 +361,7 @@ function ResponsibleGaming({ onChanged }: { onChanged: () => Promise<void> }) {
           <HeartHandshake className="mt-0.5 size-4 shrink-0" />
           <span>
             Si le jeu prend trop de place dans votre vie, parlez-en à un proche ou à un professionnel.{" "}
-            <Link to="/jeu-responsable" className="text-primary underline-offset-4 hover:underline">
+            <Link to="/jeu-responsable" className="text-link underline underline-offset-4 hover:no-underline">
               Ressources et conseils
             </Link>
           </span>

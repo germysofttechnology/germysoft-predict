@@ -179,7 +179,7 @@ function Calibration({ src }: { src: SourcePerformance }) {
             </ScatterChart>
           </ResponsiveContainer>
         </div>
-        <div className="overflow-x-auto px-3">
+        <div tabIndex={0} className="overflow-x-auto px-3">
           <table className="w-full text-[13px]">
             <thead>
               <tr className="text-xs text-muted-foreground">
@@ -283,7 +283,7 @@ function BreakdownTable({
   return (
     <Panel className="overflow-hidden">
       <PanelHeader title={title} description={description} />
-      <div className="overflow-x-auto border-t">
+      <div tabIndex={0} className="overflow-x-auto border-t">
         <table className="w-full min-w-[640px] text-sm">
           <thead>
             <tr className="text-xs text-muted-foreground">
@@ -331,7 +331,7 @@ function ValueSection({ v, locked, demo }: { v: ValuePerformance; locked: boolea
       {locked ? (
         <div className="border-t">
           <EmptyState icon={Lock} title="Mesure des value bets réservée aux offres Premium et Expert">
-            <Link to="/abonnements" className="font-medium text-primary underline-offset-4 hover:underline">
+            <Link to="/abonnements" className="font-medium text-link underline underline-offset-4 hover:no-underline">
               Voir les offres
             </Link>
           </EmptyState>
@@ -390,7 +390,7 @@ function Backtests({ report }: { report: PerformanceView }) {
       {report.backtests.length === 0 ? (
         <p className="border-t px-5 py-6 text-sm text-muted-foreground">Aucune exécution du moteur avec validation pour l'instant.</p>
       ) : (
-        <div className="overflow-x-auto border-t">
+        <div tabIndex={0} className="overflow-x-auto border-t">
           <table className="w-full min-w-[760px] text-sm">
             <thead>
               <tr className="text-xs text-muted-foreground">
@@ -448,7 +448,7 @@ function AiSources({ report }: { report: PerformanceView }) {
             : "Aucune rencontre réglée analysée par les IA sur la période de mesure."}
         </p>
       ) : (
-        <div className="overflow-x-auto border-t">
+        <div tabIndex={0} className="overflow-x-auto border-t">
           <table className="w-full min-w-[600px] text-sm">
             <thead>
               <tr className="text-xs text-muted-foreground">
