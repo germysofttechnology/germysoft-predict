@@ -65,7 +65,7 @@ export function PerformanceChart({ data, isDemo }: { data: PerformancePoint[]; i
             <Tooltip
               contentStyle={{ background: "hsl(var(--panel-raised))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
               labelStyle={{ color: "hsl(var(--foreground))", marginBottom: 4 }}
-              formatter={(v: number, name: string) => [formatDecimal(v, 3), name]}
+              formatter={(v, name) => [formatDecimal(Number(v), 3), String(name)]}
               labelFormatter={(l, p) => `Semaine du ${l} (${p?.[0]?.payload?.sampleSize ?? "?"} matchs)`}
             />
             <Legend iconType="plainline" wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />

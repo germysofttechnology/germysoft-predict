@@ -171,8 +171,8 @@ function Calibration({ src }: { src: SourcePerformance }) {
               />
               <Tooltip
                 contentStyle={{ background: "hsl(var(--panel-raised))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
-                formatter={(v: number, name: string) =>
-                  name === "n" ? [v, "Effectif"] : [formatPercent(v, 1), name === "x" ? "Annoncée" : "Observée"]
+                formatter={(v, name) =>
+                  name === "n" ? [Number(v), "Effectif"] : [formatPercent(Number(v), 1), name === "x" ? "Annoncée" : "Observée"]
                 }
               />
               <Scatter data={data} fill="hsl(var(--cyan))" />
@@ -236,7 +236,7 @@ function Weekly({ src }: { src: SourcePerformance }) {
             />
             <Tooltip
               contentStyle={{ background: "hsl(var(--panel-raised))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
-              formatter={(v: number, name: string) => [formatDecimal(v, 3), name]}
+              formatter={(v, name) => [formatDecimal(Number(v), 3), String(name)]}
               labelFormatter={(l, p) => `Semaine du ${l} (${p?.[0]?.payload?.n ?? "?"} rencontres)`}
             />
             <Legend iconType="plainline" wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />

@@ -30,7 +30,7 @@ export function CompetitionBreakdown({ data }: { data: DashboardData["byCompetit
               contentStyle={{ background: "hsl(var(--panel-raised))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
               labelStyle={{ color: "hsl(var(--foreground))" }}
               itemStyle={{ color: "hsl(var(--foreground))" }}
-              formatter={(v: number) => [`${v} ${unit}`, ""]}
+              formatter={(v) => [`${Number(v)} ${unit}`, ""]}
               separator=""
             />
             <Bar

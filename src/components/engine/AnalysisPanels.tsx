@@ -302,7 +302,7 @@ export function SimulationPanel({ analysis }: { analysis: EngineAnalysis }) {
             <Tooltip
               cursor={{ fill: "hsl(var(--muted))" }}
               contentStyle={{ background: "hsl(var(--panel-raised))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
-              formatter={(v: number) => [formatPercent(v, 1), "Fréquence"]}
+              formatter={(v) => [formatPercent(Number(v), 1), "Fréquence"]}
               labelFormatter={(l) => `${l} but${l === "0" || l === "1" ? "" : "s"}`}
             />
             <Bar dataKey="v" fill="hsl(var(--primary))" radius={[3, 3, 0, 0]} maxBarSize={44} />
