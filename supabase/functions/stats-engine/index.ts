@@ -19,6 +19,7 @@ const JOBS: Job[] = ["status", "run"];
 const COMPUTE_BUDGET_MS = 1200;
 
 import { parseAllowedOrigins, withCors } from "../_shared/http/cors.ts";
+import { timingSafeEqual } from "../_shared/http/secret.ts";
 
 const CORS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
@@ -27,13 +28,6 @@ const CORS = {
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
-
-function timingSafeEqual(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
-}
 
 async function authorize(
   req: Request,

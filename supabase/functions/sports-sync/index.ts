@@ -31,6 +31,7 @@ type Job = "health" | "map-competitions" | "fixtures" | "results" | "standings" 
 const JOBS: Job[] = ["health", "map-competitions", "fixtures", "results", "standings", "odds", "history", "live"];
 
 import { parseAllowedOrigins, withCors } from "../_shared/http/cors.ts";
+import { timingSafeEqual } from "../_shared/http/secret.ts";
 
 const CORS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
@@ -50,13 +51,6 @@ const odds = theOddsApiAdapter(http);
 
 const today = () => new Date().toISOString().slice(0, 10);
 const shiftDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
-
-function timingSafeEqual(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
-}
 
 async function authorize(
   req: Request,

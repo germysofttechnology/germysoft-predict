@@ -13,6 +13,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { dispatch, EmailError, parseEmailSettings, type PendingEmail, renderEmail, resendHealth, sendEmail } from "./lib/email.ts";
 
 import { parseAllowedOrigins, withCors } from "../_shared/http/cors.ts";
+import { timingSafeEqual } from "../_shared/http/secret.ts";
 
 const CORS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
@@ -20,13 +21,6 @@ const CORS = {
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
-
-function timingSafeEqual(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
-}
 
 type Actor = { kind: "cron" } | { kind: "admin"; id: string; email: string | null };
 

@@ -20,6 +20,7 @@ import { healthCheck } from "./lib/providers.ts";
 import { AI_PROVIDERS, AiError, type AiProviderId, PROVIDER_LABELS, resolveProviderSettings, SECRET_NAMES } from "./lib/types.ts";
 
 import { parseAllowedOrigins, withCors } from "../_shared/http/cors.ts";
+import { timingSafeEqual } from "../_shared/http/secret.ts";
 
 const CORS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
@@ -28,13 +29,6 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function timingSafeEqual(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
-}
 
 type Actor = { kind: "cron" } | { kind: "user"; id: string; admin: boolean };
 

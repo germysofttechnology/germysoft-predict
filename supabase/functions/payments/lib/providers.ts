@@ -75,12 +75,8 @@ export function paystackConfig(env: Env): { ok: true; config: PaystackConfig } |
 
 // ─── Utilitaires ──────────────────────────────────────────────────────
 
-export function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
-}
+import { timingSafeEqual } from "../../_shared/http/secret.ts";
+export { timingSafeEqual };
 
 export async function hmacHex(algorithm: "SHA-256" | "SHA-512", key: string, message: string): Promise<string> {
   const enc = new TextEncoder();
