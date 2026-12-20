@@ -9,7 +9,7 @@ const ROUTES = [
   "/consensus",
   "/analyse",
   "/combinaisons",
-  "/journal",
+  "/journal", "/alertes-cotes",
   "/value-bets",
   "/simulateur",
   "/live",

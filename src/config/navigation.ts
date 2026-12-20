@@ -1,4 +1,5 @@
 import {
+  BellRing,
   BookOpenText,
   BadgePercent,
   Bell,
@@ -112,6 +113,14 @@ export const NAV_GROUPS: NavGroup[] = [
         phase: 10,
         description: "Sélections notées avant le coup d'envoi, réglées sur le score réglementaire ; résultat net mesuré, sans placement de pari.",
         requires: ["Authentification Supabase (Phase 2)", "Résultats réglés (Phase 9)"],
+      },
+      {
+        path: "/alertes-cotes",
+        label: "Alertes de cotes",
+        icon: BellRing,
+        phase: 10,
+        description: "Alerte quand une cote atteint votre seuil avant le coup d'envoi ; une seule notification par alerte, sans placement de pari.",
+        requires: ["Cotes (Phase 3)", "Notifications (Phase 9)"],
       },
       {
         path: "/value-bets",

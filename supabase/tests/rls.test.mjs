@@ -2822,5 +2822,67 @@ ok(
   anonExposed.join(", "),
 );
 
+  // Alertes de cotes : privées, plafond de 20 actives, déclenchement unique via private.notify
+  console.log("\nAlertes de cotes");
+  await db.exec(`
+    insert into public.matches (id, sport_id, competition_id, kickoff_at, home_team_id, away_team_id, status)
+      select '00000000-0000-0000-0000-0000000000f4','football', competition_id, now() + interval '2 days', home_team_id, away_team_id, 'scheduled'
+        from public.matches where id='00000000-0000-0000-0000-0000000000f2';
+  `);
+  const refusedBy = async (fn) => {
+    try {
+      await fn();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const PAL = (await q(`insert into auth.users (email, raw_user_meta_data) values ('al@test.ci', '{"full_name":"Alertes","age_confirmed":"true","terms_accepted":"true"}') returning id`)).rows[0].id;
+  await as(PAL, async () => {
+    const first = await q(
+      "insert into public.odds_alerts (match_id, selection, direction, threshold) values ('00000000-0000-0000-0000-0000000000f4','home','at_least',2.00) returning id",
+    );
+    ok("analyste : alerte créée sur un match à venir, à son nom", first.rows.length === 1);
+    for (let i = 0; i < 19; i++) {
+      await q("insert into public.odds_alerts (match_id, selection, direction, threshold) values ('00000000-0000-0000-0000-0000000000f4','away','at_most',2.50)");
+    }
+    ok(
+      "analyste : refus de la 21e alerte active",
+      await refusedBy(() => q("insert into public.odds_alerts (match_id, selection, direction, threshold) values ('00000000-0000-0000-0000-0000000000f4','draw','at_least',3.00)")),
+    );
+    ok(
+      "analyste : refus d'une alerte sur un match déjà commencé",
+      await refusedBy(() => q("insert into public.odds_alerts (match_id, selection, direction, threshold) values ('00000000-0000-0000-0000-0000000000f3','home','at_least',2.00)")),
+    );
+  });
+  await as(A, async () => {
+    const seen = (await q("select count(*)::int n from public.odds_alerts where user_id = $1", [PAL])).rows[0].n;
+    ok("autre utilisateur : alertes d'un tiers invisibles", seen === 0);
+  });
+
+  await db.exec(`
+    insert into public.odds_snapshots (match_id, market, selection, bookmaker, odds, observed_at, source)
+      values ('00000000-0000-0000-0000-0000000000f4','FT_1X2','home','alerte-test',2.40,now(),'test');
+  `);
+  const sent = (await q("select private.check_odds_alerts() n")).rows[0].n;
+  ok("vérification : alerte « au moins » déclenchée par une cote atteinte", sent >= 1);
+  const notif = (
+    await q("select count(*)::int n from public.notifications where user_id = $1 and dedup_key like 'odds-alert:%'", [PAL])
+  ).rows[0].n;
+  ok("vérification : une notification de cote créée par alerte déclenchée", notif >= 1);
+  const stillActive = (
+    await q("select count(*)::int n from public.odds_alerts where user_id = $1 and selection = 'home' and active", [PAL])
+  ).rows[0].n;
+  ok("alerte déclenchée : désactivée et horodatée", stillActive === 0);
+  await q("select private.check_odds_alerts()");
+  const notifAgain = (
+    await q("select count(*)::int n from public.notifications where user_id = $1 and dedup_key like 'odds-alert:%'", [PAL])
+  ).rows[0].n;
+  ok("nouvelle vérification : aucune notification en double", notifAgain === notif);
+  const stillWaiting = (
+    await q("select count(*)::int n from public.odds_alerts where user_id = $1 and selection = 'away' and active", [PAL])
+  ).rows[0].n;
+  ok("alerte « au plus » non atteinte : reste active", stillWaiting === 19);
+
 console.log(`\n${pass} réussis, ${fail} échoués`);
 process.exit(fail ? 1 : 0);

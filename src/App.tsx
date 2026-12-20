@@ -20,6 +20,7 @@ const Profile = lazy(() => import("@/pages/Profile"));
 const Settings = lazy(() => import("@/pages/Settings"));
 const Favorites = lazy(() => import("@/pages/Favorites"));
 const BetJournal = lazy(() => import("@/pages/BetJournal"));
+const OddsAlerts = lazy(() => import("@/pages/OddsAlerts"));
 const Subscriptions = lazy(() => import("@/pages/Subscriptions"));
 const NotificationsPage = lazy(() => import("@/pages/Notifications"));
 const Admin = lazy(() => import("@/pages/Admin"));
@@ -70,6 +71,7 @@ const IMPLEMENTED: Record<string, ComponentType> = {
   "/analyse": DeepAnalysis,
   "/favoris": Favorites,
   "/journal": BetJournal,
+  "/alertes-cotes": OddsAlerts,
   "/notifications": NotificationsPage,
   "/abonnements": Subscriptions,
   "/profil": Profile,
