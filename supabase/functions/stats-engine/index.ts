@@ -18,8 +18,9 @@ const JOBS: Job[] = ["status", "run"];
 /** Budget de calcul par requête (les Edge Functions sont limitées à 2 s de CPU). */
 const COMPUTE_BUDGET_MS = 1200;
 
+import { parseAllowedOrigins, withCors } from "../_shared/http/cors.ts";
+
 const CORS = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
@@ -118,15 +119,13 @@ async function runCompetition(db: SupabaseClient, code: string, trigger: "cron" 
   });
   if (e2) throw new Error(e2.message);
   if (actor) {
-    await db
-      .from("audit_logs")
-      .insert({
-        actor_id: actor,
-        action: "engine.run",
-        entity_type: "competition",
-        entity_id: code,
-        details: { status, published, fixtures: result.fixtures.length },
-      });
+    await db.from("audit_logs").insert({
+      actor_id: actor,
+      action: "engine.run",
+      entity_type: "competition",
+      entity_id: code,
+      details: { status, published, fixtures: result.fixtures.length },
+    });
   }
   return {
     competition: code,
@@ -146,7 +145,7 @@ async function runCompetition(db: SupabaseClient, code: string, trigger: "cron" 
   };
 }
 
-Deno.serve(async (req) => {
+const handleRequest = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Méthode non autorisée." }, 405);
 
@@ -206,4 +205,6 @@ Deno.serve(async (req) => {
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 500);
   }
-});
+};
+
+Deno.serve(withCors(handleRequest, parseAllowedOrigins(Deno.env.get("ALLOWED_ORIGINS"))));

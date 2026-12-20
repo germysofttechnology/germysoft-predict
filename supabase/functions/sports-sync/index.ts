@@ -30,8 +30,9 @@ import { ProviderError, type CompetitionRef, type HealthResult, type NormalizedF
 type Job = "health" | "map-competitions" | "fixtures" | "results" | "standings" | "odds" | "history" | "live";
 const JOBS: Job[] = ["health", "map-competitions", "fixtures", "results", "standings", "odds", "history", "live"];
 
+import { parseAllowedOrigins, withCors } from "../_shared/http/cors.ts";
+
 const CORS = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
@@ -388,7 +389,7 @@ async function jobOdds(db: SupabaseClient, key: string) {
 
 // ─── Point d'entrée ─────────────────────────────────────────────────
 
-Deno.serve(async (req) => {
+const handleRequest = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Méthode non autorisée." }, 405);
 
@@ -459,4 +460,6 @@ Deno.serve(async (req) => {
     if (e instanceof ProviderError) await recordOutcome(db, provider, started, { ok: false, error: e });
     return json({ job, provider, error: message }, e instanceof ProviderError && e.kind === "auth" ? 502 : 500);
   }
-});
+};
+
+Deno.serve(withCors(handleRequest, parseAllowedOrigins(Deno.env.get("ALLOWED_ORIGINS"))));

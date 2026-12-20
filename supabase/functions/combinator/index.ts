@@ -16,15 +16,16 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import type { ModelSource } from "../_shared/combos/index.ts";
 import { handle, type QuotaResult } from "./lib/handler.ts";
 
+import { parseAllowedOrigins, withCors } from "../_shared/http/cors.ts";
+
 const CORS = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
-Deno.serve(async (req) => {
+const handleRequest = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Méthode non autorisée." }, 405);
 
@@ -64,4 +65,6 @@ Deno.serve(async (req) => {
     console.error("combinator", e instanceof Error ? e.message : String(e));
     return json({ error: "Le calcul n'a pas pu aboutir. Réessayez dans un instant." }, 500);
   }
-});
+};
+
+Deno.serve(withCors(handleRequest, parseAllowedOrigins(Deno.env.get("ALLOWED_ORIGINS"))));

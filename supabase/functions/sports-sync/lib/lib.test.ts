@@ -99,8 +99,18 @@ describe("API-Football", () => {
       goals: { home: 3, away: 2 },
       score: { halftime: { home: 1, away: 1 }, fulltime: { home: 2, away: 2 }, extratime: { home: 1, away: 0 } },
     };
-    expect(mapApiFootballFixture(aet, "x")).toMatchObject({ status: "finished", home_score: 3, decided_in: "extra_time", regular_home_score: 2, regular_away_score: 2 });
-    const live = { ...AF_FIXTURE, fixture: { ...AF_FIXTURE.fixture, status: { short: "2H", elapsed: 70 } }, score: { fulltime: { home: null, away: null } } };
+    expect(mapApiFootballFixture(aet, "x")).toMatchObject({
+      status: "finished",
+      home_score: 3,
+      decided_in: "extra_time",
+      regular_home_score: 2,
+      regular_away_score: 2,
+    });
+    const live = {
+      ...AF_FIXTURE,
+      fixture: { ...AF_FIXTURE.fixture, status: { short: "2H", elapsed: 70 } },
+      score: { fulltime: { home: null, away: null } },
+    };
     expect(mapApiFootballFixture(live, "x")).toMatchObject({ decided_in: null, regular_home_score: null });
   });
 
@@ -232,7 +242,11 @@ describe("football-data.org", () => {
   it("fin du match : regularTime pour les matchs prolongés, jamais deviné sinon", () => {
     const done = { ...M, status: "FINISHED", score: { duration: "REGULAR", fullTime: { home: 1, away: 0 }, halfTime: { home: 0, away: 0 } } };
     expect(mapFootballDataMatch(done, "x")).toMatchObject({ decided_in: "regular", regular_home_score: 1, regular_away_score: 0 });
-    const pens = { ...M, status: "FINISHED", score: { duration: "PENALTY_SHOOTOUT", fullTime: { home: 5, away: 4 }, regularTime: { home: 1, away: 1 }, halfTime: {} } };
+    const pens = {
+      ...M,
+      status: "FINISHED",
+      score: { duration: "PENALTY_SHOOTOUT", fullTime: { home: 5, away: 4 }, regularTime: { home: 1, away: 1 }, halfTime: {} },
+    };
     expect(mapFootballDataMatch(pens, "x")).toMatchObject({ decided_in: "penalties", regular_home_score: 1, regular_away_score: 1 });
     expect(mapFootballDataMatch(M, "x")).toMatchObject({ decided_in: null, regular_home_score: null });
   });
@@ -300,7 +314,15 @@ describe("Sportmonks", () => {
       },
       "eng-premier-league",
     )!;
-    expect(f).toMatchObject({ status: "live", home_score: 2, away_score: 1, ht_home_score: 1, ht_away_score: null, venue: "Anfield", decided_in: null });
+    expect(f).toMatchObject({
+      status: "live",
+      home_score: 2,
+      away_score: 1,
+      ht_home_score: 1,
+      ht_away_score: null,
+      venue: "Anfield",
+      decided_in: null,
+    });
     expect(f.kickoff_at).toBe(new Date(1795365000 * 1000).toISOString());
   });
 });

@@ -14,8 +14,9 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { type Deps, handleCheckout, handleConfirm, handleHealth, handleReconcile, handleWebhook, type Order } from "./lib/handler.ts";
 import { timingSafeEqual } from "./lib/providers.ts";
 
+import { parseAllowedOrigins, withCors } from "../_shared/http/cors.ts";
+
 const CORS = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
@@ -88,7 +89,7 @@ async function isCron(req: Request, db: SupabaseClient) {
   return data === true;
 }
 
-Deno.serve(async (req) => {
+const handleRequest = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -153,4 +154,6 @@ Deno.serve(async (req) => {
     console.error("payments", action, (e as Error).message);
     return json({ error: "Erreur interne du service de paiement." }, 500);
   }
-});
+};
+
+Deno.serve(withCors(handleRequest, parseAllowedOrigins(Deno.env.get("ALLOWED_ORIGINS"))));

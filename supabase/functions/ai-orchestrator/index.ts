@@ -19,8 +19,9 @@ import { PROMPT_VERSION } from "./lib/prompt.ts";
 import { healthCheck } from "./lib/providers.ts";
 import { AI_PROVIDERS, AiError, type AiProviderId, PROVIDER_LABELS, resolveProviderSettings, SECRET_NAMES } from "./lib/types.ts";
 
+import { parseAllowedOrigins, withCors } from "../_shared/http/cors.ts";
+
 const CORS = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
@@ -287,7 +288,7 @@ async function jobAnalyze(db: SupabaseClient, actor: Actor, body: Record<string,
   });
 }
 
-Deno.serve(async (req) => {
+const handleRequest = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Méthode non autorisée." }, 405);
   const url = Deno.env.get("SUPABASE_URL");
@@ -315,4 +316,6 @@ Deno.serve(async (req) => {
     console.error("ai-orchestrator", e instanceof Error ? e.message : e);
     return json({ error: "Erreur interne de l'orchestrateur. Consultez le journal des appels." }, 500);
   }
-});
+};
+
+Deno.serve(withCors(handleRequest, parseAllowedOrigins(Deno.env.get("ALLOWED_ORIGINS"))));

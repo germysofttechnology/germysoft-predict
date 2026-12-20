@@ -12,8 +12,9 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { dispatch, EmailError, parseEmailSettings, type PendingEmail, renderEmail, resendHealth, sendEmail } from "./lib/email.ts";
 
+import { parseAllowedOrigins, withCors } from "../_shared/http/cors.ts";
+
 const CORS = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
@@ -47,7 +48,7 @@ async function authorize(req: Request, db: SupabaseClient): Promise<{ ok: true; 
   return { ok: true, actor: { kind: "admin", id: data.user.id, email: data.user.email ?? null } };
 }
 
-Deno.serve(async (req) => {
+const handleRequest = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Méthode non autorisée." }, 405);
   const url = Deno.env.get("SUPABASE_URL");
@@ -132,4 +133,6 @@ Deno.serve(async (req) => {
     await record(false, null, err.message);
     return json({ job, state: err.kind === "missing_config" ? "missing_config" : "error", message: err.message }, err.kind === "auth" ? 502 : 500);
   }
-});
+};
+
+Deno.serve(withCors(handleRequest, parseAllowedOrigins(Deno.env.get("ALLOWED_ORIGINS"))));

@@ -10,15 +10,16 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { bearerToken, validateDeleteRequest } from "./lib/request.ts";
 
+import { parseAllowedOrigins, withCors } from "../_shared/http/cors.ts";
+
 const CORS = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
-Deno.serve(async (req) => {
+const handleRequest = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Méthode non autorisée." }, 405);
   const url = Deno.env.get("SUPABASE_URL");
@@ -48,4 +49,6 @@ Deno.serve(async (req) => {
   }
   await db.rpc("account_record_deletion", { _user: userId });
   return json({ ok: true, message: "Compte supprimé." });
-});
+};
+
+Deno.serve(withCors(handleRequest, parseAllowedOrigins(Deno.env.get("ALLOWED_ORIGINS"))));
