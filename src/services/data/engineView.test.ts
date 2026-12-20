@@ -55,6 +55,7 @@ const published = {
 };
 
 const base: MatchInsight = {
+  bookOdds: [],
   match: {
     id: "m1",
     sport: "football",

@@ -117,6 +117,8 @@ export interface MatchInsight {
     disagreementLevel: "faible" | "modéré" | "élevé";
   } | null;
   odds: OddsSnapshot | null;
+  /** Cotes 1X2 de chaque bookmaker (comparateur). Vide si aucune cote complète. */
+  bookOdds: OddsSnapshot[];
   openingOdds: OddsSnapshot | null;
   marketProbabilities: OneXTwo | null;
   bookmakerMargin: number | null;

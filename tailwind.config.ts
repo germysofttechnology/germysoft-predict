@@ -26,6 +26,7 @@ export default {
           raised: "hsl(var(--panel-raised))",
         },
         link: "hsl(var(--link, var(--primary)))",
+        "destructive-text": "hsl(var(--destructive-text, var(--destructive)))",
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",

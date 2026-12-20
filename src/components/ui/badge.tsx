@@ -9,7 +9,7 @@ const badgeVariants = cva("inline-flex items-center gap-1 rounded-full border px
       primary: "border-primary/30 bg-primary/10 text-accent-foreground",
       success: "border-success/30 bg-success/10 text-success",
       warning: "border-warning/30 bg-warning/10 text-warning",
-      danger: "border-destructive/30 bg-destructive/10 text-destructive",
+      danger: "border-destructive/30 bg-destructive/10 text-destructive-text",
       cyan: "border-cyan/30 bg-cyan/10 text-cyan",
     },
   },

@@ -39,7 +39,13 @@ test.describe("accessibilité : démonstration analyste", () => {
       await expect(page.locator("main")).not.toHaveText(/Chargement/, { timeout: 30_000 });
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
       const blocking = results.violations.filter((v) => v.impact === "critical" || v.impact === "serious");
-      const summary = blocking.map((v) => `${v.impact} ${v.id} (${v.nodes.length}) : ${v.help}`);
+      const summary = blocking.map(
+        (v) =>
+          `${v.impact} ${v.id} (${v.nodes.length}) : ${v.help} [${v.nodes
+            .map((n) => n.target.join(" "))
+            .slice(0, 3)
+            .join(" | ")}]`,
+      );
       expect(summary, "violations bloquantes").toEqual([]);
     });
   }

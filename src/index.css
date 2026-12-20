@@ -8,6 +8,7 @@
   /* Mode clair (activé via la classe .light sur <html>) */
   :root {
     --link: 221 83% 40%;
+    --destructive-text: 0 72% 42%;
     --background: 220 33% 97%;
     --foreground: 220 49% 9%;
     --panel: 0 0% 100%;
@@ -59,6 +60,7 @@
     --primary: 221 83% 53%; /* #2563EB */
     --primary-foreground: 0 0% 100%;
     --link: 217 91% 72%;
+    --destructive-text: 0 85% 74%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 

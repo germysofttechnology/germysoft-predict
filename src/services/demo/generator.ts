@@ -155,7 +155,17 @@ export function generateDemoDay(day: Date, now: Date = new Date()): DemoDay {
         openingOdds = { ...odds, home: openVec[0], draw: openVec[1], away: openVec[2], observedAt: iso(minutesBefore(kickoff, 60 * 30)) };
       }
       const id = `demo-${dayKey}-${league.competition.id}-${home.id}-${away.id}`;
-      return { id, home, away, kickoff, dq, odds, openingOdds };
+      // Comparateur : deux autres bookmakers fictifs, marges décalées de façon déterministe (sans tirage supplémentaire)
+      const bookOdds: OddsSnapshot[] = hasOdds
+        ? [
+            odds!,
+            ...[-0.009, 0.008].map((offset, i) => {
+              const v = oddsWithMargin(toVec(marketTrue), margin + offset);
+              return { bookmaker: DEMO_BOOKMAKERS.filter((b) => b !== bookmaker)[i], home: v[0], draw: v[1], away: v[2], observedAt: iso(lastSync) };
+            }),
+          ]
+        : [];
+      return { id, home, away, kickoff, dq, odds, bookOdds, openingOdds };
     });
 
     // 2. Moteur statistique réel, exécuté sur l'historique fictif de la ligue
@@ -175,7 +185,7 @@ export function generateDemoDay(day: Date, now: Date = new Date()): DemoDay {
     );
 
     // 3. Estimations « IA » de démonstration et consensus
-    prepared.forEach(({ id, home, away, kickoff, dq, odds, openingOdds }) => {
+    prepared.forEach(({ id, home, away, kickoff, dq, odds, bookOdds, openingOdds }) => {
       const analysis = analyses.get(id) ?? null;
       const stats = statsFromEngine(analysis);
       const statsProbs = stats?.probabilities ?? null;
@@ -216,6 +226,7 @@ export function generateDemoDay(day: Date, now: Date = new Date()): DemoDay {
         aiEstimates,
         consensus: null,
         odds,
+        bookOdds,
         openingOdds,
         marketProbabilities,
         bookmakerMargin: odds ? bookmakerMargin([odds.home, odds.draw, odds.away]) : null,

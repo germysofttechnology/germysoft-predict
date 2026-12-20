@@ -151,7 +151,7 @@ function MatchPicker({
           </Button>
         </span>
       </div>
-      <ul className="max-h-[22rem] divide-y overflow-y-auto rounded-md border" aria-label="Rencontres à combiner">
+      <ul className="max-h-[22rem] divide-y overflow-y-auto rounded-md border" tabIndex={0} aria-label="Rencontres à combiner">
         {insights.map((i) => {
           const c = combinability(i);
           const id = `m-${i.match.id}`;

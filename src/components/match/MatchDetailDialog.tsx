@@ -8,6 +8,7 @@ import { DemoTag } from "@/components/common/Panel";
 import { FollowButton } from "@/components/common/FollowButton";
 import { Badge } from "@/components/ui/badge";
 import { useDataSource } from "@/providers/DataSourceProvider";
+import { BookmakerComparison } from "@/components/match/BookmakerComparison";
 import { formatDecimal, formatDateTime, formatOdds, formatPercent, formatRelative, formatSigned, formatTime } from "@/lib/format";
 import { DATA_FIELD_LABELS, MODEL_LABELS, SELECTION_LABELS, type MatchInsight, type OneXTwo } from "@/types/domain";
 import { cn } from "@/lib/utils";
@@ -186,6 +187,7 @@ export function MatchDetailDialog({ insight, onOpenChange }: { insight: MatchIns
                   ) : (
                     <p className="mt-2 text-sm text-muted-foreground">Aucune cote disponible pour ce match.</p>
                   )}
+                  <BookmakerComparison books={insight.bookOdds} />
                 </div>
 
                 {insight.bestValue && (

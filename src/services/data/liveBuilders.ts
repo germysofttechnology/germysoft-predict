@@ -76,11 +76,17 @@ export function parseDataQuality(raw: unknown, lastSyncAt: string | null): DataQ
   };
 }
 
-/** Choisit, pour un match, le bookmaker dont la cote 1X2 complète est la plus récente. */
-export function pickOdds(rows: OddsRow[]): { current: OddsSnapshot | null; opening: OddsSnapshot | null } {
+interface BookSnapshot {
+  snap: OddsSnapshot;
+  freshness: number;
+  opening: OddsSnapshot | null;
+}
+
+/** Une cote 1X2 complète et la plus récente par bookmaker, avec son ouverture quand elle est connue. */
+function snapshotsPerBookmaker(rows: OddsRow[]): BookSnapshot[] {
   const byBook = new Map<string, OddsRow[]>();
   rows.forEach((r) => byBook.set(r.bookmaker, [...(byBook.get(r.bookmaker) ?? []), r]));
-  let best: { snap: OddsSnapshot; freshness: number; opening: OddsSnapshot | null } | null = null;
+  const out: BookSnapshot[] = [];
   for (const [bookmaker, list] of byBook) {
     const latest = (sel: string) => list.filter((r) => r.selection === sel).sort((a, b) => b.observed_at.localeCompare(a.observed_at))[0];
     const open = (sel: string) => list.find((r) => r.selection === sel && r.is_opening);
@@ -92,9 +98,21 @@ export function pickOdds(rows: OddsRow[]): { current: OddsSnapshot | null; openi
     const snap: OddsSnapshot = { bookmaker, home: Number(h.odds), draw: Number(d.odds), away: Number(a.odds), observedAt };
     const opening =
       oh && od && oa ? { bookmaker, home: Number(oh.odds), draw: Number(od.odds), away: Number(oa.odds), observedAt: oh.observed_at } : null;
-    if (!best || freshness > best.freshness) best = { snap, freshness, opening };
+    out.push({ snap, freshness, opening });
   }
+  return out;
+}
+
+/** Choisit, pour un match, le bookmaker dont la cote 1X2 complète est la plus récente. */
+export function pickOdds(rows: OddsRow[]): { current: OddsSnapshot | null; opening: OddsSnapshot | null } {
+  let best: BookSnapshot | null = null;
+  for (const b of snapshotsPerBookmaker(rows)) if (!best || b.freshness > best.freshness) best = b;
   return { current: best?.snap ?? null, opening: best?.opening ?? null };
+}
+
+/** Toutes les cotes 1X2 complètes d'un match, une par bookmaker, pour le comparateur. */
+export function allBookOdds(rows: OddsRow[]): OddsSnapshot[] {
+  return snapshotsPerBookmaker(rows).map((b) => b.snap);
 }
 
 export function buildInsights(rows: MatchRow[], odds: OddsRow[], statsNote: string): MatchInsight[] {
@@ -136,6 +154,7 @@ export function buildInsights(rows: MatchRow[], odds: OddsRow[], statsNote: stri
         aiEstimates: [],
         consensus: null,
         odds: current,
+        bookOdds: allBookOdds(oddsByMatch.get(r.id) ?? []),
         openingOdds: opening,
         marketProbabilities: market ? { home: market[0], draw: market[1], away: market[2] } : null,
         bookmakerMargin: vec ? bookmakerMargin(vec) : null,
