@@ -2,6 +2,8 @@ import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useDashboard, useProviderStatuses } from "@/hooks/useData";
+import { useSyncFreshness } from "@/hooks/useAccountQueries";
+import { describeFreshness } from "@/services/data/syncFreshness";
 import { useDataSource } from "@/providers/DataSourceProvider";
 import { useAuth } from "@/providers/AuthProvider";
 import { isSetupRequired } from "@/services/data/DataSource";
@@ -21,7 +23,6 @@ import { MatchDetailDialog } from "@/components/match/MatchDetailDialog";
 import { ErrorState, SetupRequiredState } from "@/components/common/states";
 import { DemoTag, Panel, PanelHeader } from "@/components/common/Panel";
 import { Button } from "@/components/ui/button";
-import { formatRelative } from "@/lib/format";
 
 export default function Dashboard() {
   const source = useDataSource();
@@ -29,6 +30,8 @@ export default function Dashboard() {
   const isDemo = source.kind === "demo";
   const dashboard = useDashboard();
   const providers = useProviderStatuses();
+  const freshness = useSyncFreshness(!isDemo && Boolean(session));
+  const freshnessLines = freshness.data?.length ? describeFreshness(freshness.data) : [];
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<MatchInsight | null>(null);
 
@@ -43,9 +46,17 @@ export default function Dashboard() {
             <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
             {isDemo && <DemoTag />}
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {data?.dataQuality.lastSyncAt ? `Données actualisées ${formatRelative(data.dataQuality.lastSyncAt)}.` : "Analyser. Anticiper. Décider."}
-          </p>
+          {freshnessLines.length > 0 ? (
+            <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground" aria-label="État des synchronisations">
+              {freshnessLines.map((line) => (
+                <li key={line.job} className={line.failed ? "font-medium text-destructive" : undefined}>
+                  {line.text}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1 text-sm text-muted-foreground">Analyser. Anticiper. Décider.</p>
+          )}
         </div>
         <Button variant="secondary" size="sm" onClick={() => queryClient.invalidateQueries()} disabled={dashboard.isFetching}>
           <RefreshCw className={dashboard.isFetching ? "animate-spin" : undefined} />

@@ -1192,6 +1192,7 @@ export type Database = {
       admin_settle_now: { Args: Record<string, never>; Returns: Json };
       get_public_settings: { Args: Record<string, never>; Returns: Json };
       get_public_promotions: { Args: Record<string, never>; Returns: Json };
+      get_sync_freshness: { Args: Record<string, never>; Returns: Json };
       payment_quote: { Args: { _plan: Database["public"]["Enums"]["plan_tier"]; _months: number }; Returns: Json };
       rg_set_limits: { Args: { _reality: number | null; _daily: number | null }; Returns: Json };
       rg_cancel_pending: { Args: Record<string, never>; Returns: Json };

@@ -2654,6 +2654,24 @@ console.log("\nPrix par durée et promotions");
     (await q("select count(*)::int n from public.promotions where id=$1 and ends_at <= now()", [PROMO_3])).rows[0].n === 1,
   );
 
+  // Fraîcheur des synchronisations : aucun visiteur, et pour un compte, seulement les dates (pas d'erreur fournisseur)
+  await q("insert into public.sync_runs (provider_id, job, status, finished_at, error) values ((select id from public.provider_status limit 1), 'fixtures', 'failed', now(), 'secret fournisseur')");
+  await as(null, async () => {
+    let refused = false;
+    try {
+      await q("select public.get_sync_freshness() r");
+    } catch (e) {
+      refused = /permission denied/i.test(String(e.message));
+    }
+    ok("visiteur : fraîcheur des synchronisations refusée (permission)", refused);
+  });
+  await as(PW1, async () => {
+    const rows = (await q("select public.get_sync_freshness() r")).rows[0].r;
+    const fx = rows.find((r) => r.job === "fixtures");
+    ok("compte : dernier échec de calendrier visible", Boolean(fx && fx.last_failure_at));
+    ok("compte : aucun message d'erreur exposé", rows.every((r) => !("error" in r) && !JSON.stringify(r).includes("secret fournisseur")));
+  });
+
   // Promotions publiques : fonction en lecture seule, sans identifiant ni auteur, promotions en cours uniquement
   await as(null, async () => {
     const pubPromos = (await q("select public.get_public_promotions() r")).rows[0].r;

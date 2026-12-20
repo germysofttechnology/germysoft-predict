@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/services/supabase/client";
 import type { AccountPlan } from "@/services/account";
+import type { SyncFreshnessRow } from "@/services/data/syncFreshness";
 
 function db() {
   if (!supabase) throw new Error("Supabase n'est pas configuré sur ce déploiement.");
@@ -49,6 +50,21 @@ export function usePublicPromotions() {
       const { data, error } = await db().rpc("get_public_promotions");
       if (error) throw new Error(error.message);
       return (data ?? []) as unknown as PublicPromotion[];
+    },
+  });
+}
+
+/** Dernier succès et dernier échec de chaque synchronisation (connecté seulement, sans message fournisseur). */
+export function useSyncFreshness(enabled: boolean) {
+  return useQuery({
+    queryKey: ["sync-freshness"],
+    enabled: enabled && Boolean(supabase),
+    retry: false,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await db().rpc("get_sync_freshness");
+      if (error) throw new Error(error.message);
+      return (data ?? []) as unknown as SyncFreshnessRow[];
     },
   });
 }
