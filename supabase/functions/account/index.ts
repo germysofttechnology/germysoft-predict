@@ -8,6 +8,7 @@
  * La clé de service reste dans l'environnement de la fonction ; elle n'est jamais exposée au navigateur.
  */
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { bearerToken, validateDeleteRequest } from "./lib/request.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -25,14 +26,14 @@ Deno.serve(async (req) => {
   if (!url || !serviceKey) return json({ error: "Configuration Supabase incomplète." }, 500);
   const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
+  const token = bearerToken(req.headers.get("Authorization"));
   if (!token) return json({ error: "Authentification requise." }, 401);
   const { data: auth, error: authError } = await db.auth.getUser(token);
   if (authError || !auth.user) return json({ error: "Session invalide ou expirée : reconnectez-vous." }, 401);
 
-  const body = (await req.json().catch(() => ({}))) as { action?: unknown; confirm?: unknown };
-  if (body.action !== "delete") return json({ error: "Action inconnue : delete." }, 400);
-  if (body.confirm !== "SUPPRIMER") return json({ error: "Confirmation manquante : saisissez SUPPRIMER." }, 400);
+  const body: unknown = await req.json().catch(() => ({}));
+  const verdict = validateDeleteRequest(body);
+  if (!verdict.ok) return json({ error: verdict.error }, verdict.status);
 
   const userId = auth.user.id;
   const { data: check, error: checkError } = await db.rpc("account_deletion_check", { _user: userId });
