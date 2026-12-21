@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { ThemeProvider, useTheme } from "@/providers/ThemeProvider";
 import { AuthProvider } from "@/providers/AuthProvider";
+import { BootGate } from "@/routes/BootGate";
 import { DataSourceProvider } from "@/providers/DataSourceProvider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -92,107 +93,109 @@ export default function App() {
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <DataSourceProvider>
-            <TooltipProvider>
-              <Router>
-                <Routes>
-                  <Route path="/connexion" element={<Login />} />
-                  <Route
-                    path="/inscription"
-                    element={
-                      <PageLoading>
-                        <Signup />
-                      </PageLoading>
-                    }
-                  />
-                  <Route
-                    path="/reinitialisation"
-                    element={
-                      <PageLoading>
-                        <ResetPassword />
-                      </PageLoading>
-                    }
-                  />
-                  <Route
-                    path="/mentions-legales"
-                    element={
-                      <PageLoading>
-                        <LegalNotice />
-                      </PageLoading>
-                    }
-                  />
-                  <Route
-                    path="/conditions"
-                    element={
-                      <PageLoading>
-                        <Terms />
-                      </PageLoading>
-                    }
-                  />
-                  <Route
-                    path="/confidentialite"
-                    element={
-                      <PageLoading>
-                        <Privacy />
-                      </PageLoading>
-                    }
-                  />
-                  <Route
-                    path="/jeu-responsable"
-                    element={
-                      <PageLoading>
-                        <ResponsibleGaming />
-                      </PageLoading>
-                    }
-                  />
-                  <Route
-                    path="/recu/:id"
-                    element={
-                      <RequireAuth>
-                        <PageLoading>
-                          <Receipt />
-                        </PageLoading>
-                      </RequireAuth>
-                    }
-                  />
-                  <Route
-                    element={
-                      <RequireAuth>
-                        <AppLayout />
-                      </RequireAuth>
-                    }
-                  >
+            <BootGate>
+              <TooltipProvider>
+                <Router>
+                  <Routes>
+                    <Route path="/connexion" element={<Login />} />
                     <Route
-                      index
+                      path="/inscription"
                       element={
                         <PageLoading>
-                          <Dashboard />
+                          <Signup />
                         </PageLoading>
                       }
                     />
-                    {ALL_NAV_ITEMS.filter((i) => i.path !== "/").map((item) => {
-                      const Page = IMPLEMENTED[item.path];
-                      const element = <PageLoading>{Page ? <Page /> : <ModulePage item={item} />}</PageLoading>;
-                      return (
-                        <Route
-                          key={item.path}
-                          path={item.path.slice(1)}
-                          element={item.roles ? <RequireRole roles={item.roles}>{element}</RequireRole> : element}
-                        />
-                      );
-                    })}
                     <Route
-                      path="*"
+                      path="/reinitialisation"
                       element={
                         <PageLoading>
-                          <NotFound />
+                          <ResetPassword />
                         </PageLoading>
                       }
                     />
-                  </Route>
-                </Routes>
-              </Router>
-              <ThemedToaster />
-            </TooltipProvider>
+                    <Route
+                      path="/mentions-legales"
+                      element={
+                        <PageLoading>
+                          <LegalNotice />
+                        </PageLoading>
+                      }
+                    />
+                    <Route
+                      path="/conditions"
+                      element={
+                        <PageLoading>
+                          <Terms />
+                        </PageLoading>
+                      }
+                    />
+                    <Route
+                      path="/confidentialite"
+                      element={
+                        <PageLoading>
+                          <Privacy />
+                        </PageLoading>
+                      }
+                    />
+                    <Route
+                      path="/jeu-responsable"
+                      element={
+                        <PageLoading>
+                          <ResponsibleGaming />
+                        </PageLoading>
+                      }
+                    />
+                    <Route
+                      path="/recu/:id"
+                      element={
+                        <RequireAuth>
+                          <PageLoading>
+                            <Receipt />
+                          </PageLoading>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      element={
+                        <RequireAuth>
+                          <AppLayout />
+                        </RequireAuth>
+                      }
+                    >
+                      <Route
+                        index
+                        element={
+                          <PageLoading>
+                            <Dashboard />
+                          </PageLoading>
+                        }
+                      />
+                      {ALL_NAV_ITEMS.filter((i) => i.path !== "/").map((item) => {
+                        const Page = IMPLEMENTED[item.path];
+                        const element = <PageLoading>{Page ? <Page /> : <ModulePage item={item} />}</PageLoading>;
+                        return (
+                          <Route
+                            key={item.path}
+                            path={item.path.slice(1)}
+                            element={item.roles ? <RequireRole roles={item.roles}>{element}</RequireRole> : element}
+                          />
+                        );
+                      })}
+                      <Route
+                        path="*"
+                        element={
+                          <PageLoading>
+                            <NotFound />
+                          </PageLoading>
+                        }
+                      />
+                    </Route>
+                  </Routes>
+                </Router>
+                <ThemedToaster />
+              </TooltipProvider>
+            </BootGate>
           </DataSourceProvider>
         </AuthProvider>
       </QueryClientProvider>
