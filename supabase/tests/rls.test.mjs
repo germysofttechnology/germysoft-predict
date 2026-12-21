@@ -2884,5 +2884,26 @@ ok(
   ).rows[0].n;
   ok("alerte « au plus » non atteinte : reste active", stillWaiting === 19);
 
+  // Notes personnelles : privées par utilisateur, longueur bornée
+  console.log("\nNotes personnelles");
+  await as(PAL, async () => {
+    await q("insert into public.match_notes (match_id, body) values ('00000000-0000-0000-0000-0000000000f4', 'Blessure annoncée à vérifier')");
+    ok("analyste : note créée à son nom", (await q("select count(*)::int n from public.match_notes where match_id = '00000000-0000-0000-0000-0000000000f4'")).rows[0].n === 1);
+    ok("analyste : note vide refusée", await refusedBy(() => q("insert into public.match_notes (match_id, body) values ('00000000-0000-0000-0000-0000000000f2', '   ')")));
+    ok("analyste : note de plus de 1000 caractères refusée", await refusedBy(() => q("insert into public.match_notes (match_id, body) values ('00000000-0000-0000-0000-0000000000f2', $1)", ["x".repeat(1001)])));
+  });
+  await as(A, async () => {
+    const seen = (await q("select count(*)::int n from public.match_notes where user_id = $1", [PAL])).rows[0].n;
+    ok("autre utilisateur : note d'un tiers invisible", seen === 0);
+    await q("update public.match_notes set body = 'modifiée par un tiers' where user_id = $1", [PAL]);
+    ok("autre utilisateur : note d'un tiers non modifiable", (await q("select count(*)::int n from public.match_notes where body = 'modifiée par un tiers'")).rows[0].n === 0);
+  });
+  await as(PAL, async () => {
+    await q("insert into public.match_notes (match_id, body) values ('00000000-0000-0000-0000-0000000000f4', 'Nouvelle note') on conflict (user_id, match_id) do update set body = excluded.body");
+    ok("analyste : note mise à jour (une seule par rencontre)", (await q("select count(*)::int n from public.match_notes where match_id = '00000000-0000-0000-0000-0000000000f4'")).rows[0].n === 1);
+    await q("delete from public.match_notes where match_id = '00000000-0000-0000-0000-0000000000f4'");
+    ok("analyste : note supprimée", (await q("select count(*)::int n from public.match_notes where user_id = $1", [PAL])).rows[0].n === 0);
+  });
+
 console.log(`\n${pass} réussis, ${fail} échoués`);
 process.exit(fail ? 1 : 0);

@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDashboard } from "@/hooks/useData";
 import { useBetJournal } from "@/hooks/useBetJournal";
+import { useOddsAlerts } from "@/hooks/useOddsAlerts";
+import { buildIcs, type CalendarEvent } from "@/lib/calendar/ics";
 import { formatDateTime, formatDecimal, formatOdds, formatPercent } from "@/lib/format";
 import { journalSummary, settleBet } from "@/lib/stats/journal";
 import { selectionLabel, type SettlementStatus } from "@/lib/stats/settlement";
@@ -57,6 +59,7 @@ export default function BetJournal() {
   const mode = session?.mode === "live" ? "live" : demo ? "demo" : null;
   const dashboard = useDashboard();
   const journal = useBetJournal(mode);
+  const alerts = useOddsAlerts(mode);
   const [matchId, setMatchId] = useState("");
   const [selection, setSelection] = useState<Selection>("home");
   const [odds, setOdds] = useState("");
@@ -76,6 +79,39 @@ export default function BetJournal() {
     result: settleBet({ market: e.market, selection: e.selection, odds: e.odds, stake: e.stake, facts: e.facts }),
   }));
   const summary = journalSummary(settled.map((x) => ({ status: x.result.status, stake: x.entry.stake, net: x.result.net })));
+
+  const exportCalendar = () => {
+    const nowMs = Date.now();
+    const events: CalendarEvent[] = [
+      ...journal.entries
+        .filter((e) => new Date(e.kickoffAt).getTime() > nowMs)
+        .map((e) => ({
+          uid: `journal-${e.id}`,
+          start: e.kickoffAt,
+          summary: `${e.homeName} – ${e.awayName}`,
+          description: `Sélection enregistrée au journal : ${e.selection}, cote ${e.odds}. Aucun pari n'est placé depuis GermySoft-Predict.`,
+        })),
+      ...alerts.alerts
+        .filter((a) => new Date(a.kickoffAt).getTime() > nowMs)
+        .map((a) => ({
+          uid: `alerte-${a.id}`,
+          start: a.kickoffAt,
+          summary: `${a.homeName} – ${a.awayName}`,
+          description: `Alerte de cote suivie dans GermySoft-Predict (seuil ${a.threshold}).`,
+        })),
+    ];
+    if (events.length === 0) return toast.error("Aucune rencontre à venir à exporter.");
+    const blob = new Blob([buildIcs(events, new Date())], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "germysoft-predict-rencontres.ics";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast.success(`${events.length} rencontre(s) exportée(s).`);
+  };
 
   if (mode === null) {
     return (
@@ -217,6 +253,18 @@ export default function BetJournal() {
               </div>
             </form>
           )}
+        </div>
+      </Panel>
+
+      <Panel>
+        <PanelHeader
+          title="Calendrier"
+          description="Exportez les rencontres à venir de vos sélections et alertes vers votre agenda (fichier .ics)."
+        />
+        <div className="px-5 pb-5">
+          <Button variant="outline" onClick={exportCalendar} disabled={journal.isLoading || alerts.isLoading}>
+            Exporter mes rencontres (.ics)
+          </Button>
         </div>
       </Panel>
 

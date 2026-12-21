@@ -9,6 +9,7 @@ import { FollowButton } from "@/components/common/FollowButton";
 import { Badge } from "@/components/ui/badge";
 import { useDataSource } from "@/providers/DataSourceProvider";
 import { BookmakerComparison } from "@/components/match/BookmakerComparison";
+import { MatchNoteEditor } from "@/components/match/MatchNoteEditor";
 import { formatDecimal, formatDateTime, formatOdds, formatPercent, formatRelative, formatSigned, formatTime } from "@/lib/format";
 import { DATA_FIELD_LABELS, MODEL_LABELS, SELECTION_LABELS, type MatchInsight, type OneXTwo } from "@/types/domain";
 import { cn } from "@/lib/utils";
@@ -232,6 +233,8 @@ export function MatchDetailDialog({ insight, onOpenChange }: { insight: MatchIns
                 Score {insight.match.dataQuality.score}/100. Les statistiques non fournies par la source ne sont jamais complétées artificiellement.
               </p>
             </div>
+
+            <MatchNoteEditor matchId={insight.match.id} />
 
             <div className="flex flex-wrap items-center gap-2 border-t px-6 py-4">
               <p className="mr-auto basis-full text-[13px] text-muted-foreground sm:basis-auto">

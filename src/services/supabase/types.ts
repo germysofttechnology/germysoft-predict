@@ -358,6 +358,22 @@ export type Database = {
           },
         ];
       };
+      match_notes: {
+        Row: {
+          body: string;
+          match_id: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          body: string;
+          match_id: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["match_notes"]["Insert"]>;
+        Relationships: [];
+      };
       odds_alerts: {
         Row: {
           active: boolean;
