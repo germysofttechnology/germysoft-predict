@@ -123,6 +123,14 @@ export const NAV_GROUPS: NavGroup[] = [
         requires: ["Cotes (Phase 3)", "Notifications (Phase 9)"],
       },
       {
+        path: "/rapport-hebdomadaire",
+        label: "Rapport hebdomadaire",
+        icon: CalendarDays,
+        phase: 10,
+        description: "Bilan des 7 derniers jours : sélections du journal, résultat net mesuré et alertes de cotes. Pas d'envoi par e-mail pour le moment.",
+        requires: ["Journal de paris (Phase 10)", "Alertes de cotes (Phase 10)"],
+      },
+      {
         path: "/value-bets",
         label: "Value Bets",
         icon: BadgePercent,
