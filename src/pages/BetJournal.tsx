@@ -199,10 +199,10 @@ export default function BetJournal() {
           {upcoming.length === 0 ? (
             <p className="text-sm text-muted-foreground">Aucun match à venir à noter pour le moment.</p>
           ) : (
-            <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit}>
-              <label className="grid gap-1 text-sm sm:col-span-2">
+            <form className="grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={submit}>
+              <label className="grid min-w-0 gap-1 text-sm sm:col-span-2">
                 <span className="text-xs text-muted-foreground">Rencontre</span>
-                <select className="h-9 rounded-md border bg-background px-2" value={matchId} onChange={(e) => pickMatch(e.target.value)} required>
+                <select className="h-9 w-full min-w-0 rounded-md border bg-background px-2" value={matchId} onChange={(e) => pickMatch(e.target.value)} required>
                   <option value="">Choisir une rencontre</option>
                   {upcoming.map((i) => (
                     <option key={i.match.id} value={i.match.id}>

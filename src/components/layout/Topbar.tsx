@@ -99,7 +99,7 @@ function GlobalSearch() {
             setOpen(false);
           }
         }}
-        placeholder="Rechercher une page, une équipe ou un match"
+        placeholder="Rechercher"
         aria-label="Rechercher une page, une équipe ou un match"
         className="h-10 w-full rounded-lg border border-input bg-panel pl-9 pr-16 text-sm placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
       />
